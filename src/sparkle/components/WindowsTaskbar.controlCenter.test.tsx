@@ -8,7 +8,7 @@ import { WindowsTaskbar } from "./WindowsTaskbar";
 
 const noop = () => {};
 
-function renderTaskbar(onLaunchRoute = vi.fn()) {
+function renderTaskbar(onLaunchRoute = vi.fn(), onLaunchNewWindow = vi.fn()) {
   return render(
     <NotesProvider>
       <WindowsTaskbar
@@ -23,7 +23,7 @@ function renderTaskbar(onLaunchRoute = vi.fn()) {
         onCloseDirectCommand={noop}
         onTaskbarWindowClick={noop}
         onLaunchRoute={onLaunchRoute}
-        onLaunchNewWindow={noop}
+        onLaunchNewWindow={onLaunchNewWindow}
         onCreateNewWindow={noop}
         onCloseWindow={noop}
         onMinimizeWindow={noop}
@@ -309,6 +309,27 @@ describe("WindowsTaskbar Control Center Screensight & Tray Pinning", () => {
 
     fireEvent.mouseLeave(cluster);
     expect(startBtn.getAttribute("data-dock-mag-scale")).toBeNull();
+  });
+
+  it("shows Launchpad next to Begin only in Reimagined Dockbar and launches searched apps", async () => {
+    updateGlobalSetting("reimaginedDockbar", false);
+    const openWindow = vi.fn();
+    renderTaskbar(vi.fn(), openWindow);
+    expect(screen.queryByRole("button", { name: "Launchpad" })).not.toBeInTheDocument();
+
+    act(() => updateGlobalSetting("reimaginedDockbar", true));
+    const launchpadButton = screen.getByRole("button", { name: "Launchpad" });
+    expect(document.getElementById("btn-taskbar-start")?.nextElementSibling).toBe(launchpadButton);
+    fireEvent.click(launchpadButton);
+    const launchpad = await screen.findByRole("dialog", { name: "Launchpad" });
+    expect(within(launchpad).getByRole("button", { name: "Calculator" })).toBeInTheDocument();
+    fireEvent.change(within(launchpad).getByRole("textbox", { name: "Search applications" }), {
+      target: { value: "calculator" },
+    });
+    expect(within(launchpad).queryByRole("button", { name: "Notes" })).not.toBeInTheDocument();
+    fireEvent.click(within(launchpad).getByRole("button", { name: "Calculator" }));
+    expect(openWindow).toHaveBeenCalledWith("/calculator");
+    expect(screen.queryByRole("dialog", { name: "Launchpad" })).not.toBeInTheDocument();
   });
 
   it("disables Dockbar flyout transitions when animateDockFlyouts is false", async () => {

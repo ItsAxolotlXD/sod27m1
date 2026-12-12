@@ -195,6 +195,22 @@ html.light-mode ::-moz-selection,
 }
 
 @layer base {
+  html.light-mode [data-launchpad],
+  html.light-mode [data-launchpad] [data-launchpad-label],
+  html.light-mode [data-launchpad] [data-launchpad-search] {
+    color: #fff !important;
+    -webkit-text-fill-color: #fff !important;
+  }
+
+  html.light-mode [data-launchpad] input[data-launchpad-search] {
+    background: transparent !important;
+  }
+
+  html.light-mode [data-launchpad] input[data-launchpad-search]::placeholder {
+    color: rgba(255, 255, 255, 0.7) !important;
+    -webkit-text-fill-color: rgba(255, 255, 255, 0.7) !important;
+  }
+
   html.light-mode .light-mode-white-label {
     color: #000000 !important;
   }
