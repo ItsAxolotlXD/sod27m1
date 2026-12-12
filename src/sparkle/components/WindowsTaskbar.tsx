@@ -897,6 +897,14 @@ export const WindowsTaskbar: React.FC<WindowsTaskbarProps> = ({
       : taskbarScale === "large"
         ? "w-[27px] h-[27px]"
         : "w-[23px] h-[23px]";
+  const dockAppIconSizeClass =
+    !isMobileMode && taskbarLocation === "bottom" && settings.boxedAppIcons
+      ? taskbarScale === "small"
+        ? "w-[28px] h-[28px]"
+        : taskbarScale === "large"
+          ? "w-[40px] h-[40px]"
+          : "w-[34px] h-[34px]"
+      : appIconSizeClass;
   const searchBoxHeightClass = isFloating
     ? taskbarScale === "small"
       ? "h-[28px]"
@@ -6245,7 +6253,7 @@ export const WindowsTaskbar: React.FC<WindowsTaskbarProps> = ({
                             >
                               <StartMenuRouteIcon
                                 route={pinned.route}
-                                className={`${appIconSizeClass} shrink-0`}
+                                className={`${dockAppIconSizeClass} shrink-0`}
                               />
                             </motion.span>
                           </span>
@@ -6399,7 +6407,7 @@ export const WindowsTaskbar: React.FC<WindowsTaskbarProps> = ({
                             >
                               <StartMenuRouteIcon
                                 route={tab.route}
-                                className={`${appIconSizeClass} shrink-0`}
+                                className={`${dockAppIconSizeClass} shrink-0`}
                               />
                             </motion.span>
                           </span>
@@ -6561,7 +6569,7 @@ export const WindowsTaskbar: React.FC<WindowsTaskbarProps> = ({
                         >
                           <StartMenuRouteIcon
                             route={tab.route}
-                            className={`${appIconSizeClass} shrink-0`}
+                            className={`${dockAppIconSizeClass} shrink-0`}
                           />
                         </motion.span>
                       </span>
