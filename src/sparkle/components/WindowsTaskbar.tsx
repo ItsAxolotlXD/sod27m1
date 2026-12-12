@@ -87,6 +87,7 @@ import {
   REIMAGINED_TOP_BAR_HEIGHT_PX,
 } from "../hooks/useSettings";
 import { ReimaginedTopBar } from "./ReimaginedTopBar";
+import { ReimaginedLaunchpad } from "./ReimaginedLaunchpad";
 import { useNotes } from "../context/NotesContext";
 import { type AppTab } from "./SparkleTabBar";
 import { StartMenuRouteIcon, START_APP_ICONS } from "./StartAppIcons";
@@ -736,6 +737,11 @@ export const WindowsTaskbar: React.FC<WindowsTaskbarProps> = ({
   const isLightMode = settings.theme === "light";
   const isMobileMode = Boolean(settings.mobileMode);
   const isReimaginedDockbar = !isMobileMode && Boolean(settings.reimaginedDockbar);
+  const [isLaunchpadOpen, setIsLaunchpadOpen] = useState(false);
+  const closeLaunchpad = useCallback(() => setIsLaunchpadOpen(false), []);
+  useEffect(() => {
+    if (!isReimaginedDockbar || !isDesktopRevealed) setIsLaunchpadOpen(false);
+  }, [isReimaginedDockbar, isDesktopRevealed]);
   const taskbarScale = settings.taskbarScale || "default";
   const rawTaskbarLocation = settings.taskbarLocation || "bottom";
   const taskbarLocation = isMobileMode || isReimaginedDockbar ? "bottom" : rawTaskbarLocation;
@@ -891,6 +897,14 @@ export const WindowsTaskbar: React.FC<WindowsTaskbarProps> = ({
       : taskbarScale === "large"
         ? "w-[27px] h-[27px]"
         : "w-[23px] h-[23px]";
+  const dockAppIconSizeClass =
+    !isMobileMode && taskbarLocation === "bottom" && settings.boxedAppIcons
+      ? taskbarScale === "small"
+        ? "w-[28px] h-[28px]"
+        : taskbarScale === "large"
+          ? "w-[40px] h-[40px]"
+          : "w-[34px] h-[34px]"
+      : appIconSizeClass;
   const searchBoxHeightClass = isFloating
     ? taskbarScale === "small"
       ? "h-[28px]"
@@ -1464,6 +1478,7 @@ export const WindowsTaskbar: React.FC<WindowsTaskbarProps> = ({
     !isAutoHideEnabled ||
     isAutoHideRevealed ||
     isStartMenuOpen ||
+    isLaunchpadOpen ||
     isSearchOpen ||
     isQuickSettingsOpen ||
     isNotificationCenterOpen ||
@@ -3960,6 +3975,7 @@ export const WindowsTaskbar: React.FC<WindowsTaskbarProps> = ({
       layout={animateDock ? "position" : false}
       transition={{ layout: taskbarLayoutTransition }}
       onClick={() => {
+        setIsLaunchpadOpen(false);
         setIsWidgetsOpen(false);
         setIsQuickSettingsOpen(false);
         setIsNotificationCenterOpen(false);
@@ -4343,6 +4359,16 @@ export const WindowsTaskbar: React.FC<WindowsTaskbarProps> = ({
         />
       )}
 
+      {isReimaginedDockbar && isDesktopRevealed && isLaunchpadOpen && (
+        <ReimaginedLaunchpad
+          onClose={closeLaunchpad}
+          onLaunchRoute={onLaunchNewWindow}
+          channels={channels}
+          onSelectChannel={onSelectChannel}
+          bottomOffset={taskbarThickness + effectiveTaskbarBottom + 12}
+        />
+      )}
+
       <motion.footer
         ref={dockFooterRef}
         id="windows-taskbar"
@@ -4559,6 +4585,50 @@ export const WindowsTaskbar: React.FC<WindowsTaskbarProps> = ({
           >
             {/* Desktop order: Start first */}
             {!isMobileMode && startButtonEl}
+            {isReimaginedDockbar && (
+              <motion.button
+                id="btn-taskbar-launchpad"
+                type="button"
+                data-dock-mag-item="true"
+                layout={animateDock ? "position" : false}
+                transition={{ layout: taskbarLayoutTransition }}
+                aria-label="Launchpad"
+                aria-expanded={isLaunchpadOpen}
+                onClick={() => {
+                  onCloseStartMenu();
+                  onCloseDirectCommand();
+                  setIsWidgetsOpen(false);
+                  setIsQuickSettingsOpen(false);
+                  setIsNotificationCenterOpen(false);
+                  setIsTrayOverflowOpen(false);
+                  setIsTaskViewOpen(false);
+                  setIsSearchOpen(false);
+                  setIsLaunchpadOpen((open) => !open);
+                }}
+                onMouseEnter={(e) => showTooltip("Launchpad", e)}
+                onMouseLeave={() => setHoverTooltip(null)}
+                className={`taskbar-press-btn ${btnSizeClass} flex shrink-0 cursor-pointer items-center justify-center rounded-[6px] border-none transition-colors ${isLaunchpadOpen ? "bg-black/10 dark:bg-white/[0.14]" : "bg-transparent hover:bg-black/[0.06] dark:hover:bg-white/[0.08]"}`}
+              >
+                <span
+                  className="taskbar-press-icon grid h-7 w-7 grid-cols-3 gap-0.5 rounded-[7px] bg-slate-200 p-1 shadow-sm"
+                  aria-hidden="true"
+                >
+                  {[
+                    "bg-sky-500",
+                    "bg-rose-400",
+                    "bg-amber-400",
+                    "bg-emerald-500",
+                    "bg-indigo-400",
+                    "bg-orange-400",
+                    "bg-violet-400",
+                    "bg-cyan-500",
+                    "bg-pink-400",
+                  ].map((color, index) => (
+                    <span key={index} className={`rounded-[2px] ${color}`} />
+                  ))}
+                </span>
+              </motion.button>
+            )}
 
             {/* Search Box or Search Icon Button based on taskbarSearchStyle (on top bar in Reimagined Dockbar) */}
             {!isReimaginedDockbar && showTaskbarSearch && (
@@ -6183,7 +6253,7 @@ export const WindowsTaskbar: React.FC<WindowsTaskbarProps> = ({
                             >
                               <StartMenuRouteIcon
                                 route={pinned.route}
-                                className={`${appIconSizeClass} shrink-0`}
+                                className={`${dockAppIconSizeClass} shrink-0`}
                               />
                             </motion.span>
                           </span>
@@ -6337,7 +6407,7 @@ export const WindowsTaskbar: React.FC<WindowsTaskbarProps> = ({
                             >
                               <StartMenuRouteIcon
                                 route={tab.route}
-                                className={`${appIconSizeClass} shrink-0`}
+                                className={`${dockAppIconSizeClass} shrink-0`}
                               />
                             </motion.span>
                           </span>
@@ -6499,7 +6569,7 @@ export const WindowsTaskbar: React.FC<WindowsTaskbarProps> = ({
                         >
                           <StartMenuRouteIcon
                             route={tab.route}
-                            className={`${appIconSizeClass} shrink-0`}
+                            className={`${dockAppIconSizeClass} shrink-0`}
                           />
                         </motion.span>
                       </span>

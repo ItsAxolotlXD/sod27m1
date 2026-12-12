@@ -115,6 +115,9 @@ export interface SystemSettings {
   dockbarMagnification: boolean;
   dockbarMagnificationScale: number;
   reimaginedDockbar: boolean;
+  boxedAppIcons: boolean;
+  launchpadWidgets: string[];
+  launchpadWidgetSizes: Record<string, "small" | "medium" | "large">;
   dreamScene: boolean;
   dreamScenePaused: boolean;
   taskbarTaskView: boolean;
@@ -236,6 +239,9 @@ export const DEFAULT_SETTINGS: SystemSettings = {
   dockbarMagnification: false,
   dockbarMagnificationScale: 1.5,
   reimaginedDockbar: false,
+  boxedAppIcons: false,
+  launchpadWidgets: [],
+  launchpadWidgetSizes: {},
   dreamScene: false,
   dreamScenePaused: false,
   taskbarTaskView: true,
@@ -790,6 +796,7 @@ export const applySystemSettings = (settings: SystemSettings) => {
     Boolean(settings.dockbarMagnification),
   );
   document.documentElement.dataset.reimaginedDockbar = String(Boolean(settings.reimaginedDockbar));
+  document.documentElement.dataset.boxedAppIcons = String(Boolean(settings.boxedAppIcons));
   document.documentElement.dataset.dreamScene = String(Boolean(settings.dreamScene));
 
   // App Theme Mode (Ban ngày / Ban đêm - Ban đêm là mặc định)

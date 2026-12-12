@@ -3,7 +3,7 @@ import { findViveFeatureById, getViveFeatureId, getViveFeatures } from "./viveFe
 import { DEFAULT_SETTINGS } from "../hooks/useSettings";
 
 describe("Vive Features registry & defaults", () => {
-  it("registers all 5 active Vive features with unique 8-digit IDs", () => {
+  it("registers active Vive features with unique 8-digit IDs", () => {
     const features = getViveFeatures();
     expect(features.map((f) => f.key)).toEqual([
       "nativeKeyboard",
@@ -11,7 +11,12 @@ describe("Vive Features registry & defaults", () => {
       "floatBar",
       "naturalLanguageSearchIndex",
       "dynamicSearchPreviews",
+      "dockbarMagnification",
+      "boxedAppIcons",
+      "dreamScene",
+      "reimaginedDockbar",
     ]);
+    expect(DEFAULT_SETTINGS.boxedAppIcons).toBe(false);
 
     const ids = features.map((f) => f.id);
     for (const id of ids) {

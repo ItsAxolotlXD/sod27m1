@@ -61,9 +61,9 @@ import {
 import { useNotes } from "../context/NotesContext";
 import { useAuthSession } from "../services/authSession";
 import { resolveAccountProfile } from "../services/odionStorage";
-import { isAppUninstalled, useUninstalledAppIds } from "../services/appInstallStore";
+import { getStartMenuApps, useUninstalledAppIds } from "../services/appInstallStore";
 import { NEWS_DATA } from "../data/news";
-import { START_APPS, START_APP_CATEGORIES, type StartAppCategory } from "../data/startApps";
+import { START_APP_CATEGORIES, type StartAppCategory } from "../data/startApps";
 import { usePinState, pinActions, isRoutePinnedToTaskbar } from "../services/pinStore";
 import { Channel } from "../types";
 import { setSodiumDragData, type SodiumDragPayload } from "../utils/sodiumDragData";
@@ -491,13 +491,7 @@ export const WindowsStartMenu: React.FC<WindowsStartMenuProps> = ({
 
   const pinnedApps: StartMenuAppItem[] = useMemo(
     () =>
-      START_APPS.filter(
-        (app) =>
-          !app.legacyHidden &&
-          (!app.devOnly || settings.developerMode) &&
-          !isAppUninstalled(app.id, uninstalledAppIds) &&
-          !["app-channels", "app-favorites", "app-search"].includes(app.id),
-      ).map((app) => ({
+      getStartMenuApps(Boolean(settings.developerMode), uninstalledAppIds).map((app) => ({
         ...app,
         renderIcon:
           START_APP_ICONS[app.id] ?? ((cls = "w-8 h-8") => <FluentHomeIcon className={cls} />),

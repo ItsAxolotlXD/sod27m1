@@ -55,7 +55,7 @@ const appImageIcon =
     <AdaptiveAppIcon legacySrc={src} alt={alt} sizeClass={cls} renderUpdated={renderUpdated} />
   );
 
-export const START_APP_ICONS: Record<string, StartAppIconRenderer> = {
+const APP_ICON_RENDERERS: Record<string, StartAppIconRenderer> = {
   "app-watch": (cls = "w-8 h-8") => <Fluent3DWatchPreviewIcon className={cls} />,
   "app-feed": appImageIcon(
     "https://hebbkx1anhila5yf.public.blob.vercel-storage.com/image-uZtj2tHC6HSOCvdUp8IAmfMmA9456S.png",
@@ -127,6 +127,15 @@ export const START_APP_ICONS: Record<string, StartAppIconRenderer> = {
   "app-screensight": (cls = "w-8 h-8") => <Fluent3DScreensightIcon className={cls} />,
   "app-task-manager": (cls = "w-8 h-8") => <Fluent3DTaskManagerIcon className={cls} />,
 };
+
+export const START_APP_ICONS: Record<string, StartAppIconRenderer> = Object.fromEntries(
+  Object.entries(APP_ICON_RENDERERS).map(([id, renderIcon]) => [
+    id,
+    (className = "w-8 h-8") => (
+      <span className={`app-icon-box ${className}`}>{renderIcon("w-full h-full")}</span>
+    ),
+  ]),
+);
 
 export function getStartAppIdForRoute(route: string): string {
   const cleanRoute = (route || "/").split(/[?#]/)[0]?.toLowerCase() || "/";

@@ -98,6 +98,19 @@ export function resetInstalledApps(): void {
   writeIds([]);
 }
 
+export function getStartMenuApps(
+  developerMode: boolean,
+  uninstalledIds: readonly string[],
+): StartAppDef[] {
+  return START_APPS.filter(
+    (app) =>
+      !app.legacyHidden &&
+      (!app.devOnly || developerMode) &&
+      !isAppUninstalled(app.id, uninstalledIds) &&
+      !["app-channels", "app-favorites", "app-search"].includes(app.id),
+  );
+}
+
 export function isAppUninstallable(app: Pick<StartAppDef, "id">): boolean {
   return !PROTECTED_APP_IDS.has(app.id);
 }

@@ -10,6 +10,24 @@
 /* The Sparkle app toggles `.dark` / `.light-mode` on <html>. */
 @custom-variant dark (&:where(.dark, .dark *));
 
+.app-icon-box {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+html[data-boxed-app-icons="true"] :is(#windows-taskbar, #windows-start-menu, #windows-taskbar-search-flyout, [data-launchpad]) .app-icon-box {
+  border-radius: 22.222%;
+  background: rgba(255, 255, 255, 0.88);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.18);
+}
+
+html[data-boxed-app-icons="true"] :is(#windows-taskbar, #windows-start-menu, #windows-taskbar-search-flyout, [data-launchpad]) .app-icon-box > * {
+  width: 76% !important;
+  height: 76% !important;
+}
+
 /*
  * Shared tokens (oklch) used by the framework error screens. The Sparkle app itself is styled by
  * the rules ported from its original stylesheet below.
@@ -195,6 +213,22 @@ html.light-mode ::-moz-selection,
 }
 
 @layer base {
+  html.light-mode [data-launchpad],
+  html.light-mode [data-launchpad] [data-launchpad-label],
+  html.light-mode [data-launchpad] [data-launchpad-search] {
+    color: #fff !important;
+    -webkit-text-fill-color: #fff !important;
+  }
+
+  html.light-mode [data-launchpad] input[data-launchpad-search] {
+    background: transparent !important;
+  }
+
+  html.light-mode [data-launchpad] input[data-launchpad-search]::placeholder {
+    color: rgba(255, 255, 255, 0.7) !important;
+    -webkit-text-fill-color: rgba(255, 255, 255, 0.7) !important;
+  }
+
   html.light-mode .light-mode-white-label {
     color: #000000 !important;
   }
