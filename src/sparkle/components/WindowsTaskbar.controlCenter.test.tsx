@@ -342,8 +342,13 @@ describe("WindowsTaskbar Control Center Screensight & Tray Pinning", () => {
     expect(topBar).toBeInTheDocument();
     expect(topBar.style.height).toBe(`${REIMAGINED_TOP_BAR_HEIGHT_PX}px`);
     expect(REIMAGINED_TOP_BAR_HEIGHT_PX).toBeGreaterThanOrEqual(42);
-    expect(topBar.style.backgroundColor).toBe("rgba(226, 233, 243, 0.3)");
+    expect(topBar.style.backgroundColor).toBe("rgba(226, 233, 243, 0.76)");
     expect(topBar.style.backdropFilter).toBe("blur(36px) saturate(165%)");
+    expect(topBar.className).toContain("border-0");
+    expect(topBar.className).toContain("outline-none");
+    expect(topBar.style.borderBottom).toBe("");
+    expect(topBar.style.outline).toBe("none");
+    expect(topBar.style.boxShadow).toBe("none");
     expect(bottomDock.getAttribute("data-reimagined-dockbar")).toBe("true");
     expect(bottomDock.getAttribute("data-dock-magnification")).toBe("true");
 
@@ -359,6 +364,7 @@ describe("WindowsTaskbar Control Center Screensight & Tray Pinning", () => {
 
     expect(weatherBtn).toBeInTheDocument();
     expect(centerPill).toBeInTheDocument();
+    expect(centerPill.style.backgroundColor).toBe("rgba(255, 255, 255, 0.6)");
     expect(centerPill.className).toContain("border-0");
     expect(centerPill.className).toContain("outline-none");
     expect(centerSearchBtn).toBeInTheDocument();
@@ -406,23 +412,17 @@ describe("WindowsTaskbar Control Center Screensight & Tray Pinning", () => {
       expect(clockTray.textContent).toMatch(/^\d{2}:\d{2}\s+·\s+\d{4}$/);
     });
 
-    // Bottom dock: no search icon/box, Direct Command next to Task View, followed by a vertical divider before pinned apps
-    const taskViewBtn = bottomDock.querySelector("#btn-taskbar-taskview")!;
+    // Bottom dock: no search icon/box, no Mission controls button, Direct Command followed by black/bright-white divider before pinned apps
     const directCommandBtn = bottomDock.querySelector("#btn-taskbar-direct-command")!;
     const dockDivider = bottomDock.querySelector('[data-dock-divider="true"]')!;
     expect(bottomDock.querySelector("#btn-taskbar-start")).toBeInTheDocument();
     expect(bottomDock.querySelector("#windows-taskbar-search-btn")).toBeNull();
     expect(bottomDock.querySelector("#windows-taskbar-search-box")).toBeNull();
-    expect(taskViewBtn).toBeInTheDocument();
+    expect(bottomDock.querySelector("#btn-taskbar-taskview")).toBeNull();
     expect(directCommandBtn).toBeInTheDocument();
     expect(dockDivider).toBeInTheDocument();
-    expect(dockDivider.className).toContain("bg-black/[0.35]");
-    expect(dockDivider.className).toContain("dark:bg-white/[0.65]");
-    expect(
-      Boolean(
-        taskViewBtn.compareDocumentPosition(directCommandBtn) & Node.DOCUMENT_POSITION_FOLLOWING,
-      ),
-    ).toBe(true);
+    expect(dockDivider.className).toContain("bg-black");
+    expect(dockDivider.className).toContain("dark:bg-white/90");
     expect(
       Boolean(
         directCommandBtn.compareDocumentPosition(dockDivider) & Node.DOCUMENT_POSITION_FOLLOWING,
@@ -465,9 +465,9 @@ describe("WindowsTaskbar Control Center Screensight & Tray Pinning", () => {
     expect(watermark.style.right).toBe("18px");
     unmountWatermark();
 
-    // Clicking Mission controls opens the macOS-style Mission Controls overlay clearing the top bar
-    expect(taskViewBtn.getAttribute("aria-label")).toBe("Mission controls");
-    fireEvent.click(taskViewBtn);
+    // Mission Controls opens from the Charms bar clearing the top bar
+    fireEvent.mouseEnter(screen.getByTestId("charms-edge-hotspot"));
+    fireEvent.click(screen.getByRole("button", { name: "Mission Controls" }));
     const missionOverlay = document.getElementById("windows-taskbar-taskview-overlay")!;
     expect(missionOverlay).toBeInTheDocument();
     expect(missionOverlay.getAttribute("data-mission-control")).toBe("true");
@@ -482,12 +482,13 @@ describe("WindowsTaskbar Control Center Screensight & Tray Pinning", () => {
       Boolean(desktopsBar.compareDocumentPosition(flyoutGrid) & Node.DOCUMENT_POSITION_FOLLOWING),
     ).toBe(true);
 
-    // Hovering a bottom dockbar icon scales the tooltip proportionally (reduced factor) with icon magnification
-    fireEvent.mouseEnter(taskViewBtn);
+    // Hovering a bottom dockbar icon shows a compactly scaled tooltip without fade animation
+    fireEvent.mouseEnter(directCommandBtn);
     const tooltip = await screen.findByRole("tooltip");
-    expect(tooltip).toHaveTextContent("Mission controls");
-    expect(tooltip.getAttribute("data-tooltip-scale")).toBe("1.350");
-    expect(tooltip.style.transform).toContain("scale(1.350)");
+    expect(tooltip).toHaveTextContent("Direct Command");
+    expect(tooltip.getAttribute("data-tooltip-fade")).toBe("false");
+    expect(tooltip.getAttribute("data-tooltip-scale")).toBe("1.150");
+    expect(tooltip.style.transform).toContain("scale(1.150)");
     expect(tooltip.style.transformOrigin).toBe("bottom center");
   });
 });

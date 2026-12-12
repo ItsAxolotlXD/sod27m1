@@ -11333,7 +11333,13 @@ html.light-mode #sidebar-search-box::before {
   background-color: var(--ui-accent, #0078d4) !important;
 }
 
-/* Windows Taskbar & Weather Sun: strictly no outline, border, or stroke */
+/* Windows Taskbar, Reimagined Top Dockbar & Weather Sun: strictly no outline, border, or stroke */
+#sodium-reimagined-topbar,
+#sodium-reimagined-topbar:focus,
+#sodium-reimagined-topbar:focus-within,
+html.light-mode #sodium-reimagined-topbar,
+html.light-mode #sodium-reimagined-topbar:focus,
+html.light-mode #sodium-reimagined-topbar:focus-within,
 #windows-taskbar,
 #windows-taskbar:focus,
 #windows-taskbar:focus-within,

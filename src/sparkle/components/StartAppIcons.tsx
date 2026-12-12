@@ -1,8 +1,7 @@
 import React from "react";
-import { FlaskConical, Heart, Tv } from "@/sparkle/components/FluentRegularIcons";
+import { FlaskConical, Heart, LayoutGrid, Tv } from "@/sparkle/components/FluentRegularIcons";
 import { useSettings } from "../hooks/useSettings";
 import {
-  Fluent3DArticlesIcon,
   Fluent3DCalculatorIcon,
   Fluent3DCameraIcon,
   Fluent3DClockIcon,
@@ -57,11 +56,6 @@ const appImageIcon =
 
 export const START_APP_ICONS: Record<string, StartAppIconRenderer> = {
   "app-watch": (cls = "w-8 h-8") => <Fluent3DWatchPreviewIcon className={cls} />,
-  "app-feed": appImageIcon(
-    "https://hebbkx1anhila5yf.public.blob.vercel-storage.com/image-uZtj2tHC6HSOCvdUp8IAmfMmA9456S.png",
-    "Feed",
-    (cls) => <Fluent3DArticlesIcon className={cls} />,
-  ),
   "app-photos": (cls = "w-8 h-8") => <Fluent3DPhotosIcon className={cls} />,
   "app-gallery": appImageIcon(
     "https://hebbkx1anhila5yf.public.blob.vercel-storage.com/image-TnqrgXOfnDg1aPlJr3i2qlHcw75dZC.png",
@@ -126,6 +120,13 @@ export const START_APP_ICONS: Record<string, StartAppIconRenderer> = {
   "app-sodver": (cls = "w-8 h-8") => <Fluent3DSodverIcon className={cls} />,
   "app-screensight": (cls = "w-8 h-8") => <Fluent3DScreensightIcon className={cls} />,
   "app-task-manager": (cls = "w-8 h-8") => <Fluent3DTaskManagerIcon className={cls} />,
+  "app-add-widgets": (cls = "w-7 h-7") => (
+    <div
+      className={`fluent-3d-app-icon ${cls} rounded-[24%] bg-[#0078d4]/15 dark:bg-[#4cc2ff]/15 flex items-center justify-center text-[#0078d4] dark:text-[#4cc2ff]`}
+    >
+      <LayoutGrid className="w-[62%] h-[62%]" />
+    </div>
+  ),
 };
 
 export function getStartAppIdForRoute(route: string): string {
@@ -136,13 +137,6 @@ export function getStartAppIdForRoute(route: string): string {
   }
   if (cleanRoute.startsWith("/live-tv") || cleanRoute.startsWith("/watch")) {
     return "app-watch";
-  }
-  if (
-    cleanRoute.startsWith("/news") ||
-    cleanRoute.startsWith("/article") ||
-    cleanRoute.startsWith("/updates")
-  ) {
-    return "app-feed";
   }
   if (cleanRoute.startsWith("/photos")) {
     return "app-photos";
@@ -231,6 +225,9 @@ export function getStartAppIdForRoute(route: string): string {
   }
   if (cleanRoute.startsWith("/task-manager")) {
     return "app-task-manager";
+  }
+  if (cleanRoute.startsWith("/add-widgets")) {
+    return "app-add-widgets";
   }
   return "app-file-explorer";
 }

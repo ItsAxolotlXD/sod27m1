@@ -36,7 +36,7 @@ import {
 import { START_APPS } from "../data/startApps";
 import { resolveDesktopWallpaper, useSettings } from "../hooks/useSettings";
 import { buildStartForYouSuggestions, type StartForYouItem } from "../utils/startForYouSuggestions";
-import { Fluent3DArticlesIcon, Fluent3DNotesIcon, Fluent3DWatchPreviewIcon } from "./Fluent3DIcons";
+import { Fluent3DNotesIcon, Fluent3DSettingsIcon, Fluent3DWatchPreviewIcon } from "./Fluent3DIcons";
 import { FluentHomeIcon, FluentSearchIcon } from "./FluentIcons";
 import { START_APP_ICONS, StartMenuRouteIcon } from "./StartAppIcons";
 import {
@@ -462,9 +462,9 @@ export const DiscoverBasicShowcase: React.FC<DiscoverBasicShowcaseProps> = ({ to
                       },
                       {
                         id: "rec-3",
-                        title: "Sodium 27 Milestone 1 Release Notes",
-                        sub: "Update blog",
-                        icon: <Fluent3DArticlesIcon className="w-6 h-6 shrink-0" />,
+                        title: "Personalization & Dockbar",
+                        sub: "Preferences",
+                        icon: <Fluent3DSettingsIcon className="w-6 h-6 shrink-0" />,
                       },
                     ].map((row) => (
                       <div

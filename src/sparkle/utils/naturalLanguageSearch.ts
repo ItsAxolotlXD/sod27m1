@@ -461,16 +461,6 @@ const INTENT_RULES: readonly IntentRule[] = [
     ],
   },
   {
-    id: "nl-news",
-    aspectId: "page-news",
-    title: "Feed",
-    subtitle: "Open",
-    route: "/news",
-    startAppId: "app-feed",
-    phrases: ["read the news", "latest headlines", "news updates", "đọc tin tức"],
-    tokenGroups: [["read", "news"], ["latest", "news"], ["headlines"]],
-  },
-  {
     id: "nl-settings",
     aspectId: "page-project-odion",
     title: "Preferences",

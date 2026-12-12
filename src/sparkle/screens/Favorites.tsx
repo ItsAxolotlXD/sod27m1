@@ -1,11 +1,9 @@
 // @ts-nocheck -- ported as-is from the original Sparkle project, which was not written for this strict TypeScript setup.
-import React, { useState } from "react";
-import { Tv, Bookmark, Heart } from "@/sparkle/components/FluentRegularIcons";
+import React from "react";
+import { Tv, Heart } from "@/sparkle/components/FluentRegularIcons";
 import { Channel } from "../types";
 import { ChannelCard } from "../components/ChannelCard";
-import { NewsCard } from "../components/NewsCard";
 import { CategoryIcon } from "../components/CategoryIcon";
-import { NEWS_DATA } from "../data/news";
 import { useFavorites } from "../hooks/useFavorites";
 import { FluentDeleteIcon } from "../components/FluentIcons";
 import { motion } from "motion/react";
@@ -27,12 +25,10 @@ export const Favorites: React.FC<FavoritesProps> = ({
   onSelectChannel,
   navigate,
   searchQuery,
-  onSearchChange,
   routeState,
 }) => {
   const watchPrefs = useAppPreferences().watch;
-  const [activeTab, setActiveTab] = useState<"channels" | "news">("channels");
-  const { favoriteChannelIds, bookmarkedNewsSlugs, clearAllFavorites } = useFavorites();
+  const { favoriteChannelIds, clearAllFavorites } = useFavorites();
 
   const query = (searchQuery || "").trim().toLowerCase();
   const favoriteChannels = channels.filter((c) => {
@@ -40,16 +36,6 @@ export const Favorites: React.FC<FavoritesProps> = ({
     const matchesSearch =
       !query || c.name.toLowerCase().includes(query) || c.category.toLowerCase().includes(query);
     return isFav && matchesSearch;
-  });
-
-  const bookmarkedNews = NEWS_DATA.filter((n) => {
-    const isBookmarked = bookmarkedNewsSlugs.includes(n.slug);
-    const matchesSearch =
-      !query ||
-      n.title.toLowerCase().includes(query) ||
-      n.excerpt.toLowerCase().includes(query) ||
-      n.category.toLowerCase().includes(query);
-    return isBookmarked && matchesSearch;
   });
 
   if (routeState?.appSection === "settings") {
@@ -74,14 +60,14 @@ export const Favorites: React.FC<FavoritesProps> = ({
             <span>Saved Content</span>
           </div>
           <h1 className="text-3xl font-bold font-square text-[#111827] dark:text-white tracking-tight">
-            Favorites & Bookmarks
+            Favorites
           </h1>
           <p className="text-xs sm:text-sm text-[#6B7280] dark:text-[#9CA3AF] mt-1">
-            All television channels and articles you have bookmarked for quick access.
+            All television channels you have favorited for quick access.
           </p>
         </div>
 
-        {(favoriteChannels.length > 0 || bookmarkedNews.length > 0) && (
+        {favoriteChannels.length > 0 && (
           <button
             onClick={() => {
               if (window.confirm("Are you sure you want to clear all favorites?")) {
@@ -96,140 +82,72 @@ export const Favorites: React.FC<FavoritesProps> = ({
         )}
       </motion.div>
 
-      {/* Tabs */}
+      {/* Channel Count Label */}
       <motion.div
         variants={slideUpVariant}
         initial="hidden"
         animate="visible"
         custom={animIdx++}
-        className="flex p-1.5 rounded-full bg-[#E5E7EB] dark:bg-[#38383d] border border-[#D1D5DB] dark:border-[#2D2D35] max-w-sm"
+        className="inline-flex items-center gap-2 py-1.5 px-3.5 rounded-full bg-black/[0.04] dark:bg-white/[0.06] border border-black/10 dark:border-white/10 text-xs font-semibold text-[#111827] dark:text-white"
       >
-        <button
-          onClick={() => setActiveTab("channels")}
-          className={`flex-1 py-2 px-4 rounded-full text-xs font-bold flex items-center justify-center gap-2 transition-all cursor-pointer ${
-            activeTab === "channels"
-              ? "bg-[#4cc2ff] text-white dark:text-black shadow-md"
-              : "text-[#6B7280] dark:text-[#9CA3AF] hover:text-[#111827] dark:hover:text-white"
-          }`}
-        >
-          <Tv className="w-3.5 h-3.5" />
-          <span>Favorite Channels ({favoriteChannels.length})</span>
-        </button>
-
-        <button
-          onClick={() => setActiveTab("news")}
-          className={`flex-1 py-2 px-4 rounded-full text-xs font-bold flex items-center justify-center gap-2 transition-all cursor-pointer ${
-            activeTab === "news"
-              ? "bg-[#4cc2ff] text-white dark:text-black shadow-md"
-              : "text-[#6B7280] dark:text-[#9CA3AF] hover:text-[#111827] dark:hover:text-white"
-          }`}
-        >
-          <Bookmark className="w-3.5 h-3.5" />
-          <span>Saved Articles ({bookmarkedNews.length})</span>
-        </button>
+        <Tv className="w-3.5 h-3.5 text-[#4cc2ff]" />
+        <span>Favorite Channels ({favoriteChannels.length})</span>
       </motion.div>
 
       {/* Channels List */}
-      {activeTab === "channels" && (
-        <div>
-          {favoriteChannels.length > 0 ? (
-            <div
-              className={
-                watchPrefs.compactGrid
-                  ? "grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-3"
-                  : "grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4"
-              }
-            >
-              {favoriteChannels.map((channel) => (
-                <motion.div
-                  key={channel.id}
-                  variants={slideUpVariant}
-                  initial="hidden"
-                  animate="visible"
-                  custom={animIdx++}
-                >
-                  <ChannelCard
-                    channel={channel}
-                    onSelect={(ch) => {
-                      onSelectChannel(ch);
-                      navigate(`/live-tv?channel=${ch.slug}`);
-                    }}
-                  />
-                </motion.div>
-              ))}
-            </div>
-          ) : (
-            <motion.div
-              variants={slideUpVariant}
-              initial="hidden"
-              animate="visible"
-              custom={animIdx++}
-              className="text-center py-16 p-8 rounded-[30px] bg-white dark:bg-[#38383d] border border-[#e5e5e5] dark:border-[#2D2D35]"
-            >
-              <div className="w-16 h-16 rounded-full bg-black/5 dark:bg-[#28282d] flex items-center justify-center text-[#A1A1AA] mx-auto mb-4">
-                <Heart className="w-8 h-8" />
-              </div>
-              <h3 className="text-lg font-bold text-[#111827] dark:text-white mb-2">
-                No favorite channels yet
-              </h3>
-              <p className="text-xs text-[#9CA3AF] max-w-md mx-auto mb-6">
-                Click the heart icon on any television channel to save it to your quick access list.
-              </p>
-              <button
-                onClick={() => navigate("/live-tv")}
-                className="px-6 py-2.5 rounded-full bg-gradient-purple-active text-white text-xs font-bold shadow-lg glow-purple"
+      <div>
+        {favoriteChannels.length > 0 ? (
+          <div
+            className={
+              watchPrefs.compactGrid
+                ? "grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-3"
+                : "grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4"
+            }
+          >
+            {favoriteChannels.map((channel) => (
+              <motion.div
+                key={channel.id}
+                variants={slideUpVariant}
+                initial="hidden"
+                animate="visible"
+                custom={animIdx++}
               >
-                Explore Live TV
-              </button>
-            </motion.div>
-          )}
-        </div>
-      )}
-
-      {/* News List */}
-      {activeTab === "news" && (
-        <div>
-          {bookmarkedNews.length > 0 ? (
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
-              {bookmarkedNews.map((article) => (
-                <motion.div
-                  key={article.id}
-                  variants={slideUpVariant}
-                  initial="hidden"
-                  animate="visible"
-                  custom={animIdx++}
-                >
-                  <NewsCard article={article} onClick={(a) => navigate(`/news/${a.slug}`)} />
-                </motion.div>
-              ))}
+                <ChannelCard
+                  channel={channel}
+                  onSelect={(ch) => {
+                    onSelectChannel(ch);
+                    navigate(`/live-tv?channel=${ch.slug}`);
+                  }}
+                />
+              </motion.div>
+            ))}
+          </div>
+        ) : (
+          <motion.div
+            variants={slideUpVariant}
+            initial="hidden"
+            animate="visible"
+            custom={animIdx++}
+            className="text-center py-16 p-8 rounded-[30px] bg-white dark:bg-[#38383d] border border-[#e5e5e5] dark:border-[#2D2D35]"
+          >
+            <div className="w-16 h-16 rounded-full bg-black/5 dark:bg-[#28282d] flex items-center justify-center text-[#A1A1AA] mx-auto mb-4">
+              <Heart className="w-8 h-8" />
             </div>
-          ) : (
-            <motion.div
-              variants={slideUpVariant}
-              initial="hidden"
-              animate="visible"
-              custom={animIdx++}
-              className="text-center py-16 p-8 rounded-[30px] bg-white dark:bg-[#38383d] border border-[#e5e5e5] dark:border-[#2D2D35]"
+            <h3 className="text-lg font-bold text-[#111827] dark:text-white mb-2">
+              No favorite channels yet
+            </h3>
+            <p className="text-xs text-[#9CA3AF] max-w-md mx-auto mb-6">
+              Click the heart icon on any television channel to save it to your quick access list.
+            </p>
+            <button
+              onClick={() => navigate("/live-tv")}
+              className="px-6 py-2.5 rounded-full bg-gradient-purple-active text-white text-xs font-bold shadow-lg glow-purple"
             >
-              <div className="w-16 h-16 rounded-full bg-black/5 dark:bg-[#28282d] flex items-center justify-center text-[#A1A1AA] mx-auto mb-4">
-                <Bookmark className="w-8 h-8" />
-              </div>
-              <h3 className="text-lg font-bold text-[#111827] dark:text-white mb-2">
-                No saved articles yet
-              </h3>
-              <p className="text-xs text-[#9CA3AF] max-w-md mx-auto mb-6">
-                Save broadcasting tech and television history articles to read anytime.
-              </p>
-              <button
-                onClick={() => navigate("/news")}
-                className="px-6 py-2.5 rounded-full bg-gradient-purple-active text-white text-xs font-bold shadow-lg glow-purple"
-              >
-                Explore News & Articles
-              </button>
-            </motion.div>
-          )}
-        </div>
-      )}
+              Explore Live TV
+            </button>
+          </motion.div>
+        )}
+      </div>
     </div>
   );
 };

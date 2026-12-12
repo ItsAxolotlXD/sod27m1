@@ -586,7 +586,7 @@ describe("ProjectOdion", () => {
     const bestPerformanceRadio = screen.getByRole("radio", {
       name: "Adjust for best performance",
     });
-    expect(bestAppearanceRadio.getAttribute("aria-checked")).toBe("true");
+    expect(bestAppearanceRadio.getAttribute("aria-checked")).toBe("false");
     expect(bestPerformanceRadio.getAttribute("aria-checked")).toBe("false");
 
     const animationLabels = [
@@ -596,7 +596,11 @@ describe("ProjectOdion", () => {
       "Animate contextual menu",
       "Animate controls elements inside windows",
     ];
-    for (const label of animationLabels) {
+    expect(
+      screen.getByRole("switch", { name: "Animate windows" }).getAttribute("aria-checked"),
+    ).toBe("false");
+    expect(document.documentElement.classList.contains("no-animate-windows")).toBe(true);
+    for (const label of animationLabels.slice(1)) {
       expect(screen.getByRole("switch", { name: label }).getAttribute("aria-checked")).toBe("true");
     }
 
@@ -639,6 +643,12 @@ describe("ProjectOdion", () => {
     fireEvent.click(acrylicSwitch);
     expect(acrylicSwitch.getAttribute("aria-checked")).toBe("false");
     expect(document.documentElement.classList.contains("no-spatial-glass")).toBe(true);
+
+    const charmsSwitch = screen.getByRole("switch", { name: "Charms bar" });
+    expect(charmsSwitch.getAttribute("aria-checked")).toBe("true");
+    fireEvent.click(charmsSwitch);
+    expect(charmsSwitch.getAttribute("aria-checked")).toBe("false");
+    expect(JSON.parse(localStorage.getItem("waves_system_settings") || "{}").charmsBar).toBe(false);
 
     expect(screen.getByRole("heading", { name: "Search" })).toBeInTheDocument();
     expect(screen.getByText("Search results")).toBeInTheDocument();

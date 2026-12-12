@@ -348,6 +348,16 @@ export const ODION_SEARCH_OPTIONS: OdionSearchOption[] = [
     focusKey: "accessibility-acrylic",
   },
   {
+    id: "accessibility-charms-bar",
+    title: "Charms bar",
+    subtitle: "Show the right-edge Charms bar when hovering the right edge or right corners",
+    section: "accessibility",
+    sectionLabel: "Accessibility · Visual",
+    keywords:
+      "accessibility visual charms bar windows 8 edge hover clipboard mission controls begin search settings",
+    focusKey: "accessibility-charms-bar",
+  },
+  {
     id: "accessibility-search-results",
     title: "Search results categories",
     subtitle:

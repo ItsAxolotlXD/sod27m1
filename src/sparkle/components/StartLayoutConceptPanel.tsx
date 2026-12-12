@@ -198,12 +198,6 @@ function renderForYouMiniIcon(item: StartForYouItem): React.ReactNode {
       ) : (
         <ImageIcon className="w-3.5 h-3.5 shrink-0 text-sky-500" />
       );
-    case "article":
-      return START_APP_ICONS["app-feed"] ? (
-        START_APP_ICONS["app-feed"]("w-3.5 h-3.5 shrink-0")
-      ) : (
-        <Newspaper className="w-3.5 h-3.5 shrink-0 text-rose-500" />
-      );
     case "setting":
       return START_APP_ICONS["app-project-odion"] ? (
         START_APP_ICONS["app-project-odion"]("w-3.5 h-3.5 shrink-0")

@@ -1,7 +1,8 @@
 import React from "react";
-import { fireEvent, render, screen } from "@testing-library/react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { act, fireEvent, render, screen } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { NotesProvider } from "../context/NotesContext";
+import { getStoredSettings, updateGlobalSetting } from "../hooks/useSettings";
 import { WindowFrame } from "./WindowFrame";
 
 const capturedMotionSectionProps: Array<Record<string, unknown>> = [];
@@ -37,6 +38,16 @@ describe("WindowFrame launch-origin zoom open animation", () => {
   beforeEach(() => {
     capturedMotionSectionProps.length = 0;
     localStorage.clear();
+    if (typeof window.PointerEvent === "undefined") {
+      class MockPointerEvent extends MouseEvent {
+        pointerId: number;
+        constructor(type: string, params: PointerEventInit = {}) {
+          super(type, params);
+          this.pointerId = params.pointerId ?? 1;
+        }
+      }
+      vi.stubGlobal("PointerEvent", MockPointerEvent);
+    }
     Object.defineProperty(window, "innerWidth", {
       writable: true,
       configurable: true,
@@ -49,7 +60,16 @@ describe("WindowFrame launch-origin zoom open animation", () => {
     });
   });
 
-  it("zooms quickly from the clicked icon position with responsive open & exit transitions", () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("turns off animateWindows by default", () => {
+    expect(getStoredSettings().animateWindows).toBe(false);
+  });
+
+  it("zooms quickly from the clicked icon position with responsive open & exit transitions when animateWindows is enabled", () => {
+    updateGlobalSetting("animateWindows", true);
     render(
       <NotesProvider>
         <WindowFrame
@@ -110,7 +130,8 @@ describe("WindowFrame launch-origin zoom open animation", () => {
     expect(Number((exit.transition as Record<string, unknown>).duration)).toBeLessThanOrEqual(0.18);
   });
 
-  it("allows closing the window immediately while the app splash screen is visible", () => {
+  it("closes the app launch splash screen quickly and allows closing the window immediately while visible", () => {
+    vi.useFakeTimers();
     const onClose = vi.fn();
     render(
       <NotesProvider>
@@ -146,6 +167,13 @@ describe("WindowFrame launch-origin zoom open animation", () => {
 
     const splashOverlay = screen.getByLabelText("Loading Clock");
     expect(splashOverlay).toBeInTheDocument();
+    expect(splashOverlay.querySelector(".animate-spin")).toBeNull();
+    expect(screen.getByText("Clock Content")).toBeInTheDocument();
+
+    act(() => {
+      vi.advanceTimersByTime(750);
+    });
+    expect(screen.queryByLabelText("Loading Clock")).toBeNull();
 
     const closeButton = screen.getByRole("button", { name: "Close Clock" });
     const titleBar = closeButton.closest("div.z-\\[110\\]");
@@ -153,5 +181,61 @@ describe("WindowFrame launch-origin zoom open animation", () => {
 
     fireEvent.click(closeButton);
     expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it("moves window via compositor translate3d on pointermove without mid-drag bound updates and commits once on pointerup", () => {
+    const onUpdateBounds = vi.fn();
+    render(
+      <NotesProvider>
+        <WindowFrame
+          tab={{
+            id: "tab-test-drag",
+            title: "Clock",
+            route: "/clock",
+            history: ["/clock"],
+          }}
+          windowState={{
+            x: 120,
+            y: 80,
+            width: 820,
+            height: 540,
+            isMinimized: false,
+            isMaximized: false,
+            zIndex: 42,
+          }}
+          isActive
+          sidebarOffset={0}
+          isRightSidebar={false}
+          onFocus={() => {}}
+          onClose={() => {}}
+          onMinimize={() => {}}
+          onToggleMaximize={() => {}}
+          onUpdateBounds={onUpdateBounds}
+        >
+          <div>Drag Body</div>
+        </WindowFrame>
+      </NotesProvider>,
+    );
+
+    const closeButton = screen.getByRole("button", { name: "Close Clock" });
+    const titleBar = closeButton.closest("div.z-\\[110\\]") as HTMLElement | null;
+    const frameEl = titleBar?.closest("section") as HTMLElement | null;
+    expect(frameEl).not.toBeNull();
+    expect(titleBar).not.toBeNull();
+
+    fireEvent.pointerDown(titleBar!, { button: 0, clientX: 200, clientY: 96, pointerId: 1 });
+    fireEvent.pointerMove(window, { clientX: 260, clientY: 136, pointerId: 1 });
+    fireEvent.pointerMove(window, { clientX: 310, clientY: 166, pointerId: 1 });
+
+    expect(onUpdateBounds).not.toHaveBeenCalled();
+    expect(frameEl!.style.transform).toBe("translate3d(110px, 70px, 0)");
+
+    fireEvent.pointerUp(window, { clientX: 310, clientY: 166, pointerId: 1 });
+    expect(onUpdateBounds).toHaveBeenCalledTimes(1);
+    expect(onUpdateBounds).toHaveBeenCalledWith({
+      x: 230,
+      y: 150,
+    });
+    expect(frameEl!.style.transform).toBe("");
   });
 });

@@ -711,57 +711,6 @@ export const WindowAppSidebar: React.FC<WindowAppSidebarProps> = ({
       return { headerLabel: "Watch", entries: items };
     }
 
-    // 4. Update blogs / Feed
-    if (base === "/news" || base.startsWith("/news/") || base === "/updates") {
-      const activeTab = state.appTab || "All";
-      return {
-        headerLabel: "Feed",
-        entries: [
-          {
-            kind: "item",
-            id: "news-all",
-            label: "All",
-            icon: <Newspaper className="w-4 h-4 shrink-0" />,
-            active: !isAppSettingsOpen && base === "/news" && activeTab === "All",
-            onClick: () => triggerSection("/news", { appTab: "All" }),
-          },
-          {
-            kind: "item",
-            id: "news-insider",
-            label: "Insider",
-            icon: <FlaskConical className="w-4 h-4 shrink-0" />,
-            active: !isAppSettingsOpen && base === "/news" && activeTab === "Insider",
-            onClick: () => triggerSection("/news", { appTab: "Insider" }),
-          },
-          {
-            kind: "item",
-            id: "news-releases",
-            label: "Releases",
-            icon: <BookOpen className="w-4 h-4 shrink-0" />,
-            active: !isAppSettingsOpen && base === "/news" && activeTab === "Releases",
-            onClick: () => triggerSection("/news", { appTab: "Releases" }),
-          },
-          {
-            kind: "item",
-            id: "news-others",
-            label: "Others",
-            icon: <Megaphone className="w-4 h-4 shrink-0" />,
-            active: !isAppSettingsOpen && base === "/news" && activeTab === "Others",
-            onClick: () => triggerSection("/news", { appTab: "Others" }),
-          },
-          { kind: "divider", id: "news-divider" },
-          {
-            kind: "item",
-            id: "news-updates",
-            label: "Changelog",
-            icon: <RefreshCw className="w-4 h-4 shrink-0" />,
-            active: !isAppSettingsOpen && base === "/updates",
-            onClick: () => triggerSection("/updates", {}),
-          },
-        ],
-      };
-    }
-
     // 5. Gallery
     if (base === "/gallery" || base.startsWith("/gallery/")) {
       const activeFilter = state.appFilter || "all";
@@ -1221,11 +1170,7 @@ export const WindowAppSidebar: React.FC<WindowAppSidebarProps> = ({
   const isSettingsActive = state.appSection === "settings";
 
   const handleOpenAppSettings = () => {
-    if (baseRoute.startsWith("/news/")) {
-      navigate("/news", { appSection: "settings", sectionNonce: Date.now() });
-    } else {
-      navigate(baseRoute, { appSection: "settings", sectionNonce: Date.now() });
-    }
+    navigate(baseRoute, { appSection: "settings", sectionNonce: Date.now() });
     if (isCompactWindow && onCloseMobile) onCloseMobile();
   };
 

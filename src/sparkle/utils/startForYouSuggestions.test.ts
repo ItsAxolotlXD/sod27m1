@@ -38,7 +38,7 @@ describe("buildStartForYouSuggestions", () => {
     ];
     const pinnedApps = [
       { id: "app-feedback", label: "Feedback", route: "/feedback" },
-      { id: "app-feed", label: "Feed", route: "/news" },
+      { id: "app-weather", label: "Weather", route: "/weather" },
     ];
 
     const items = buildStartForYouSuggestions({

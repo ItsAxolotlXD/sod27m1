@@ -25,7 +25,6 @@ import {
   FluentHomeIcon,
   FluentLiveTvIcon,
   FluentWatchIcon,
-  FluentNewsIcon,
   FluentSearchIcon,
   FluentCraftmineIcon,
   FluentGalleryIcon,
@@ -39,7 +38,6 @@ import {
   Fluent3DCraftmineIcon,
   Fluent3DWatchIcon,
   Fluent3DWatchPreviewIcon,
-  Fluent3DArticlesIcon,
   Fluent3DGalleryIcon,
   Fluent3DDrawsIcon,
   Fluent3DPhotopeaIcon,
@@ -60,8 +58,7 @@ import { motion, AnimatePresence, LayoutGroup } from "motion/react";
 import { useSettings, SystemSettings } from "../hooks/useSettings";
 import { useIsMobile } from "../hooks/useIsMobile";
 import { useNotes } from "../context/NotesContext";
-import { Channel, NewsArticle } from "../types";
-import { NEWS_DATA } from "../data/news";
+import { Channel } from "../types";
 import { galleryDB, GalleryMediaItem } from "../services/galleryStorage";
 import { showAppToast } from "../utils/toast";
 import { setSodiumDragData, type SodiumDragPayload } from "../utils/sodiumDragData";
@@ -95,7 +92,6 @@ interface SearchAspectItem {
     | "history"
     | "page"
     | "channel"
-    | "news"
     | "setting"
     | "tool"
     | "setting-toggle"
@@ -129,8 +125,6 @@ interface TopBarProps {
   onSelectChannel?: (channel: Channel) => void;
   onOpenHelp?: () => void;
   onOpenDiscord?: () => void;
-  onOpenSummarize?: (article: NewsArticle) => void;
-  onOpenTextToSpeech?: (article: NewsArticle) => void;
   onOpenFindWords?: () => void;
   onOpenAddStream?: () => void;
   onImportChannels?: (channels: Channel[]) => void;
@@ -161,8 +155,6 @@ export const TopBar: React.FC<TopBarProps> = ({
   onSelectChannel,
   onOpenHelp = () => {},
   onOpenDiscord = () => {},
-  onOpenSummarize = (_art?: NewsArticle) => {},
-  onOpenTextToSpeech = (_art?: NewsArticle) => {},
   onOpenFindWords = () => {},
   onOpenAddStream = () => {},
   onImportChannels = () => {},
@@ -201,7 +193,7 @@ export const TopBar: React.FC<TopBarProps> = ({
     placement: "top" | "bottom";
   } | null>(null);
 
-  const isArticlePage = currentRoute.startsWith("/news/") || currentRoute.startsWith("/article");
+  const isArticlePage = false;
   const [isFindWordsMode, setIsFindWordsMode] = useState(false);
   const [findWordsTerm, setFindWordsTerm] = useState("");
   const [findWordsMatchCount, setFindWordsMatchCount] = useState(0);
@@ -583,14 +575,6 @@ export const TopBar: React.FC<TopBarProps> = ({
         keywords: "live tv xem truyền hình trực tuyến watch",
         type: "page",
         onSelect: () => navigate("/live-tv"),
-      },
-      {
-        id: "page-news",
-        title: "Feed",
-        subtitle: "Switch page",
-        keywords: "tin tức bài viết news articles feed update blogs changelog cập nhật",
-        type: "page",
-        onSelect: () => navigate("/news"),
       },
       {
         id: "page-channels",
@@ -1072,15 +1056,6 @@ export const TopBar: React.FC<TopBarProps> = ({
         onSelect: () => navigate("/project-odion"),
       },
       {
-        id: "flag-search-news",
-        title: "Search Articles & News",
-        subtitle: "Search Setting",
-        keywords: "settings search news bài viết tin tức",
-        type: "setting-toggle",
-        settingKey: "searchNews",
-        onSelect: () => navigate("/project-odion"),
-      },
-      {
         id: "flag-search-categories",
         title: "Search Categories",
         subtitle: "Search Setting",
@@ -1158,14 +1133,6 @@ export const TopBar: React.FC<TopBarProps> = ({
         onSelect: () => navigate("/notes"),
       },
       {
-        id: "tool-tts",
-        title: "Text-to-Speech Player",
-        subtitle: "Switch page",
-        keywords: "tools text-to-speech tts đọc bài viết",
-        type: "tool",
-        onSelect: () => onOpenTextToSpeech(NEWS_DATA[0]),
-      },
-      {
         id: "tool-findwords",
         title: "Find Words",
         subtitle: "Switch page",
@@ -1204,18 +1171,6 @@ export const TopBar: React.FC<TopBarProps> = ({
           if (onSelectChannel) onSelectChannel(ch);
           navigate(`/live-tv?channel=${ch.slug}`);
         },
-      });
-    });
-
-    // News
-    NEWS_DATA.forEach((art) => {
-      aspects.push({
-        id: `article-${art.id}`,
-        title: art.title,
-        subtitle: "Sodium News",
-        keywords: `${art.category} ${art.excerpt || ""}`,
-        type: "news",
-        onSelect: () => navigate(`/article/${art.id}`),
       });
     });
 
@@ -1281,7 +1236,6 @@ export const TopBar: React.FC<TopBarProps> = ({
     channels,
     navigate,
     onSelectChannel,
-    onOpenTextToSpeech,
     onOpenFindWords,
     onOpenAddStream,
     settings,
@@ -1729,23 +1683,6 @@ export const TopBar: React.FC<TopBarProps> = ({
       );
     }
 
-    // 8. News / Articles / Thời sự / Báo / Tin tức
-    if (
-      q.includes("news") ||
-      q.includes("article") ||
-      q.includes("thời sự") ||
-      q.includes("thoi su") ||
-      q.includes("báo") ||
-      q.includes("tin tức") ||
-      q.includes("bão")
-    ) {
-      return (
-        <div className="w-8.5 h-8.5 flex items-center justify-center shrink-0">
-          <Fluent3DArticlesIcon className="w-7 h-7 drop-shadow-sm" />
-        </div>
-      );
-    }
-
     // 9. Gallery / Photos / Images / Album
     if (
       q.includes("photo") ||
@@ -2016,14 +1953,6 @@ export const TopBar: React.FC<TopBarProps> = ({
       );
     }
 
-    if (item.type === "news") {
-      return (
-        <div className="w-8.5 h-8.5 flex items-center justify-center shrink-0">
-          <Fluent3DArticlesIcon className="w-7 h-7 drop-shadow-sm" />
-        </div>
-      );
-    }
-
     if (item.type === "channel") {
       return (
         <div className="w-8.5 h-8.5 flex items-center justify-center shrink-0">
@@ -2145,30 +2074,6 @@ export const TopBar: React.FC<TopBarProps> = ({
               <span>Watch</span>
 
               {currentRoute === "/live-tv" && (
-                <span className="absolute bottom-0 left-2 right-2 h-[2px] bg-[#4cc2ff] rounded-t-full pointer-events-none" />
-              )}
-            </button>
-
-            {/* Update blogs */}
-            <button
-              id="btn-topbar-nav-news"
-              type="button"
-              onClick={() => navigate("/news")}
-              className={`group relative flex items-center gap-2 px-3 h-8.5 rounded-[4px] text-xs sm:text-[13px] font-normal transition-colors cursor-default whitespace-nowrap outline-none select-none ${
-                currentRoute === "/news" ||
-                currentRoute.startsWith("/article") ||
-                currentRoute.startsWith("/updates")
-                  ? "bg-black/5 dark:bg-white/10 text-[#111827] dark:text-white font-medium"
-                  : "text-[#4b5563] dark:text-[#d1d5db] hover:bg-black/5 dark:hover:bg-white/[0.06] hover:text-[#111827] dark:hover:text-white"
-              }`}
-              aria-label="Feed"
-            >
-              <FluentNewsIcon className="w-4 h-4 shrink-0 text-[#111827] dark:text-white" />
-              <span>Feed</span>
-
-              {(currentRoute === "/news" ||
-                currentRoute.startsWith("/article") ||
-                currentRoute.startsWith("/updates")) && (
                 <span className="absolute bottom-0 left-2 right-2 h-[2px] bg-[#4cc2ff] rounded-t-full pointer-events-none" />
               )}
             </button>
@@ -2328,12 +2233,6 @@ export const TopBar: React.FC<TopBarProps> = ({
                           currentRoute.startsWith("/watch-preview")
                         )
                           return "Search Watch";
-                        if (
-                          currentRoute.startsWith("/news") ||
-                          currentRoute.startsWith("/article") ||
-                          currentRoute.startsWith("/updates")
-                        )
-                          return "Search for articles";
                         if (currentRoute.startsWith("/gallery"))
                           return "Search for photos or files";
                         if (currentRoute.startsWith("/draws")) return "Search for canvases";
@@ -2542,7 +2441,6 @@ export const TopBar: React.FC<TopBarProps> = ({
                             const routeMap: Record<string, { route: string; appId?: string }> = {
                               "page-home": { route: "/", appId: "app-home" },
                               "page-watch": { route: "/live-tv", appId: "app-watch" },
-                              "page-news": { route: "/news", appId: "app-feed" },
                               "page-channels": { route: "/channels", appId: "app-channels" },
                               "page-favs": { route: "/favorites", appId: "app-favorites" },
                               "page-craftmine": { route: "/craftmine", appId: "app-craftmine" },
@@ -2631,19 +2529,6 @@ export const TopBar: React.FC<TopBarProps> = ({
                                 logo: ch?.logo,
                                 category: ch?.category,
                               };
-                            }
-                            if (item.id.startsWith("article-")) {
-                              const artId = item.id.slice("article-".length);
-                              const art = NEWS_DATA.find((a) => a.id === artId);
-                              if (art) {
-                                return {
-                                  kind: "article",
-                                  articleId: art.id,
-                                  slug: art.slug,
-                                  title: art.title.replace(/^#\s*/, ""),
-                                  coverImage: art.coverImage,
-                                };
-                              }
                             }
                             if (item.id.startsWith("note-") || item.id.startsWith("note-item-")) {
                               const noteId = item.id.startsWith("note-item-")

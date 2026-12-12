@@ -39,7 +39,7 @@ import {
   flyoutPanelClassName,
   flyoutPanelStyle,
 } from "./FlyoutDropdown";
-import { Fluent3DWatchPreviewIcon, Fluent3DNotesIcon, Fluent3DArticlesIcon } from "./Fluent3DIcons";
+import { Fluent3DWatchPreviewIcon, Fluent3DNotesIcon } from "./Fluent3DIcons";
 import { FluentHomeIcon, FluentSearchIcon } from "./FluentIcons";
 import { START_APP_ICONS } from "./StartAppIcons";
 import { buildStartForYouSuggestions, type StartForYouItem } from "../utils/startForYouSuggestions";
@@ -62,7 +62,6 @@ import { useNotes } from "../context/NotesContext";
 import { useAuthSession } from "../services/authSession";
 import { resolveAccountProfile } from "../services/odionStorage";
 import { isAppUninstalled, useUninstalledAppIds } from "../services/appInstallStore";
-import { NEWS_DATA } from "../data/news";
 import { START_APPS, START_APP_CATEGORIES, type StartAppCategory } from "../data/startApps";
 import { usePinState, pinActions, isRoutePinnedToTaskbar } from "../services/pinStore";
 import { Channel } from "../types";
@@ -148,12 +147,6 @@ function renderRecentlyOpenedMiniIcon(item: StartForYouItem): React.ReactNode {
         START_APP_ICONS["app-photos"]("w-4 h-4 shrink-0")
       ) : (
         <ImageIcon className="w-4 h-4 shrink-0 text-sky-500" />
-      );
-    case "article":
-      return START_APP_ICONS["app-feed"] ? (
-        START_APP_ICONS["app-feed"]("w-4 h-4 shrink-0")
-      ) : (
-        <Newspaper className="w-4 h-4 shrink-0 text-rose-500" />
       );
     case "setting":
       return START_APP_ICONS["app-project-odion"] ? (
@@ -780,27 +773,6 @@ export const WindowsStartMenu: React.FC<WindowsStartMenuProps> = ({
         onClick: () => {
           onSelectChannel(ch);
           onLaunchRoute(`/live-tv?channel=${ch.slug}`);
-          onClose();
-        },
-      });
-    });
-
-    NEWS_DATA.slice(0, 3).forEach((art) => {
-      const cleanTitle = art.title.replace(/^#\s*/, "");
-      items.push({
-        id: `rec-art-${art.id}`,
-        title: cleanTitle,
-        subtitle: art.publishedAt || "Update blog",
-        icon: <Fluent3DArticlesIcon className="w-6 h-6 shrink-0" />,
-        dragPayload: {
-          kind: "article",
-          articleId: art.id,
-          slug: art.slug,
-          title: cleanTitle,
-          coverImage: art.coverImage,
-        },
-        onClick: () => {
-          onLaunchRoute(`/news/${art.slug}`);
           onClose();
         },
       });

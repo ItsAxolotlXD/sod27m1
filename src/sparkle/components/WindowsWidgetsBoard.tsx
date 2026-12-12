@@ -1,34 +1,21 @@
 // @ts-nocheck -- ported as-is from the original Sparkle project, which was not written for this strict TypeScript setup.
-import React, { useState, useEffect, useLayoutEffect, useRef, useMemo } from "react";
+import React, { useState, useEffect, useRef, useMemo } from "react";
 import { createPortal } from "react-dom";
 import { motion, AnimatePresence } from "motion/react";
 import {
-  Apps,
   Plus,
   MoreHorizontal,
-  Settings as SettingsIcon,
-  ChevronRight,
-  ChevronLeft,
   ChevronDown,
-  ChevronUp,
+  ChevronRight,
   RotateCw,
-  ThumbsUp,
-  ThumbsDown,
-  MessageSquare,
-  User,
-  X,
   Check,
-  ExternalLink,
-  Bell,
-  Info,
   Play,
   Pause,
   RotateCcw,
-  Sparkles,
-  Tv,
   SlidersHorizontal,
   Trash2,
   ArrowUpToLine,
+  Maximize2,
   MapPin,
   Droplets,
   Wind,
@@ -36,6 +23,7 @@ import {
   Calendar,
   Pin,
   Clock,
+  Sparkles,
 } from "@/sparkle/components/FluentRegularIcons";
 import {
   useSettings,
@@ -46,8 +34,6 @@ import {
 } from "../hooks/useSettings";
 import { pinWidgetToDesktop } from "../services/desktopStore";
 import { setSodiumDragData } from "../utils/sodiumDragData";
-import { SpinningRing } from "./SpinningRing";
-import { NEWS_DATA } from "../data/news";
 import { Channel } from "../types";
 import { galleryDB, GalleryMediaItem } from "../services/galleryStorage";
 import { showAppToast } from "../utils/toast";
@@ -64,7 +50,6 @@ import {
   Fluent3DWatchPreviewIcon,
 } from "./Fluent3DIcons";
 import { contextMenuMotionProps, flyoutPanelClassName, flyoutPanelStyle } from "./FlyoutDropdown";
-import { modalDialogVariants, modalBackdropVariants } from "../utils/animations";
 import { useCityWeather } from "../hooks/useCityWeather";
 
 export type WidgetId =
@@ -183,6 +168,36 @@ export const CITY_WEATHER_DATA: CityWeather[] = [
   },
 ];
 
+export type WidgetSize = "small" | "wide" | "large";
+
+export const WIDGET_SIZE_OPTIONS: Array<{
+  id: WidgetSize;
+  label: string;
+  shortLabel: string;
+  dimensions: string;
+}> = [
+  { id: "small", label: "Small (2x2)", shortLabel: "Small", dimensions: "2x2" },
+  { id: "wide", label: "Wide (2x4)", shortLabel: "Wide", dimensions: "2x4" },
+  { id: "large", label: "Large (4x4)", shortLabel: "Large", dimensions: "4x4" },
+];
+
+export function getDefaultWidgetSize(id: WidgetId): WidgetSize {
+  if (id === "photos") return "large";
+  if (id === "weather" || id === "markets" || id === "daily-wonder") return "wide";
+  return "small";
+}
+
+export function getWidgetSize(
+  prefs: Pick<WidgetsPreferences, "widgetSizes">,
+  id: WidgetId,
+): WidgetSize {
+  const saved = prefs.widgetSizes?.[id];
+  if (saved === "small" || saved === "wide" || saved === "large") {
+    return saved;
+  }
+  return getDefaultWidgetSize(id);
+}
+
 export interface WidgetsPreferences {
   enabledWidgets: WidgetId[];
   discoverEnabled: boolean;
@@ -191,6 +206,8 @@ export interface WidgetsPreferences {
   newLookDiscover: boolean;
   clockMode?: "analog" | "digital";
   clockSeeded?: boolean;
+  layoutV2Seeded?: boolean;
+  widgetSizes?: Partial<Record<WidgetId, WidgetSize>>;
   notificationsEnabled: {
     weatherAlerts: boolean;
     breakingNews: boolean;
@@ -200,27 +217,36 @@ export interface WidgetsPreferences {
 
 export const WIDGETS_STORAGE_KEY = "sparkle_widgets_board_v1";
 
+const LEGACY_DEFAULT_ENABLED_WIDGETS: WidgetId[] = [
+  "weather",
+  "clock",
+  "photos",
+  "markets",
+  "tips",
+  "games",
+  "phone-link",
+  "daily-wonder",
+  "daily-discovery",
+];
+
 export const DEFAULT_WIDGETS_PREFS: WidgetsPreferences = {
-  enabledWidgets: [
-    "weather",
-    "clock",
-    "photos",
-    "markets",
-    "tips",
-    "games",
-    "phone-link",
-    "daily-wonder",
-    "daily-discovery",
-  ],
-  discoverEnabled: true,
+  enabledWidgets: ["clock", "tips", "weather", "photos"],
+  discoverEnabled: false,
   openOnHover: false,
   selectedCityId: "hanoi",
   newLookDiscover: false,
   clockMode: "analog",
   clockSeeded: true,
+  layoutV2Seeded: true,
+  widgetSizes: {
+    clock: "small",
+    tips: "small",
+    weather: "wide",
+    photos: "large",
+  },
   notificationsEnabled: {
     weatherAlerts: true,
-    breakingNews: true,
+    breakingNews: false,
     sportsScores: false,
   },
 };
@@ -230,23 +256,46 @@ export function loadWidgetsPrefs(): WidgetsPreferences {
     const raw = localStorage.getItem(WIDGETS_STORAGE_KEY);
     if (raw) {
       const parsed = JSON.parse(raw);
-      const enabledWidgets: WidgetId[] = Array.isArray(parsed.enabledWidgets)
+      const rawEnabled: WidgetId[] = Array.isArray(parsed.enabledWidgets)
         ? [...parsed.enabledWidgets]
         : [...DEFAULT_WIDGETS_PREFS.enabledWidgets];
+      const isExactLegacyDefault =
+        !parsed.layoutV2Seeded &&
+        rawEnabled.length === LEGACY_DEFAULT_ENABLED_WIDGETS.length &&
+        LEGACY_DEFAULT_ENABLED_WIDGETS.every((w, i) => rawEnabled[i] === w);
+
+      const enabledWidgets = isExactLegacyDefault
+        ? [...DEFAULT_WIDGETS_PREFS.enabledWidgets]
+        : rawEnabled;
+      const clockMode = isExactLegacyDefault
+        ? "analog"
+        : parsed.clockMode === "digital"
+          ? "digital"
+          : "analog";
+
       let clockSeeded = Boolean(parsed.clockSeeded);
       if (!clockSeeded && !enabledWidgets.includes("clock")) {
         const weatherIdx = enabledWidgets.indexOf("weather");
         enabledWidgets.splice(weatherIdx >= 0 ? weatherIdx + 1 : 0, 0, "clock");
         clockSeeded = true;
       }
+
+      const rawSizes =
+        parsed.widgetSizes && typeof parsed.widgetSizes === "object" ? parsed.widgetSizes : {};
+
       return {
         ...DEFAULT_WIDGETS_PREFS,
         ...parsed,
         selectedCityId: CITY_WEATHER_DATA.some((city) => city.id === parsed.selectedCityId)
           ? parsed.selectedCityId
           : "hanoi",
-        clockMode: parsed.clockMode === "digital" ? "digital" : "analog",
+        clockMode,
         clockSeeded,
+        layoutV2Seeded: true,
+        widgetSizes: {
+          ...DEFAULT_WIDGETS_PREFS.widgetSizes,
+          ...rawSizes,
+        },
         enabledWidgets,
         notificationsEnabled: {
           ...DEFAULT_WIDGETS_PREFS.notificationsEnabled,
@@ -270,6 +319,7 @@ export interface WidgetCatalogEntry {
   title: string;
   description: string;
   accentColor: string;
+  size: "compact" | "wide";
 }
 
 export const WIDGET_CATALOG: WidgetCatalogEntry[] = [
@@ -278,100 +328,116 @@ export const WIDGET_CATALOG: WidgetCatalogEntry[] = [
     title: "Casual Games",
     description: "Quick-launch mini games & Sodium Play apps.",
     accentColor: "#8b5cf6",
+    size: "compact",
   },
   {
     id: "clock",
     title: "Calendar and Clock",
     description: "Live Analog and Digital clock with date and local time.",
     accentColor: "#0078d4",
+    size: "compact",
   },
   {
     id: "countdown",
     title: "Countdown",
     description: "Track days remaining until your important milestones.",
     accentColor: "#0078d4",
+    size: "compact",
   },
   {
     id: "daily-discovery",
     title: "Daily Discovery",
     description: "Daily trivia, fun facts, and interactive quizzes.",
     accentColor: "#0ea5e9",
+    size: "compact",
   },
   {
     id: "daily-wonder",
     title: "Daily Wonder",
     description: "Curated scenic clips & live TV highlights.",
     accentColor: "#6366f1",
+    size: "wide",
   },
   {
     id: "events",
     title: "Events Near You",
     description: "Upcoming broadcast premieres & community events.",
     accentColor: "#f97316",
+    size: "compact",
   },
   {
     id: "focus-session",
     title: "Focus session",
     description: "Stay in flow with a built-in Pomodoro focus timer.",
     accentColor: "#10b981",
+    size: "compact",
   },
   {
     id: "phone-link",
     title: "Phone Link",
     description: "Use your mobile device notifications and calls from PC.",
     accentColor: "#0284c7",
+    size: "compact",
   },
   {
     id: "photos",
     title: "Photos",
     description: "Surface highlights from your Sodium Gallery.",
     accentColor: "#0078d4",
+    size: "compact",
   },
   {
     id: "sports",
     title: "Sports",
     description: "Follow live scores and tournament standings.",
     accentColor: "#ec4899",
+    size: "compact",
   },
   {
     id: "timer",
     title: "Timer",
     description: "Quick preset countdown timers right on your board.",
     accentColor: "#0078d4",
+    size: "compact",
   },
   {
     id: "tips",
     title: "Tips",
     description: "Discover keyboard shortcuts and Sodium tips.",
     accentColor: "#f59e0b",
+    size: "compact",
   },
   {
     id: "todays-moment",
     title: "Today's Moment",
     description: "Daily inspiration and calm reflection.",
     accentColor: "#a855f7",
+    size: "compact",
   },
   {
     id: "watchlist",
     title: "Watchlist",
     description: "Monitor global indices, VN-Index, gold, and crypto.",
     accentColor: "#16a34a",
+    size: "compact",
   },
   {
     id: "weather",
     title: "Weather",
     description: "Hourly & 5-day forecast for your selected city.",
     accentColor: "#f59e0b",
+    size: "wide",
   },
   {
     id: "markets",
     title: "Markets",
     description: "At-a-glance S&P 500, DOW, and NASDAQ quotes.",
     accentColor: "#16a34a",
+    size: "wide",
   },
 ];
 
-// Crisp WinUI 3 / Fluent 3D Weather SVGs (marked fluent-3d-icon to preserve full gradients in light mode)
+// Crisp WinUI 3 / Fluent 3D Weather SVGs
 export const FluentWeatherIcon: React.FC<{
   type: "cloudy" | "sunny" | "rain" | "partly";
   className?: string;
@@ -452,7 +518,6 @@ export const FluentWeatherIcon: React.FC<{
       </svg>
     );
   }
-  // cloudy
   return (
     <svg className={`${className} fluent-3d-icon shrink-0`} viewBox="0 0 48 48" fill="none">
       <defs>
@@ -492,101 +557,7 @@ export const FluentWeatherIcon: React.FC<{
   );
 };
 
-// MSN / Microsoft Start Butterfly Icon
-const DiscoverButterflyIcon: React.FC<{ className?: string }> = ({ className = "w-5 h-5" }) => (
-  <svg className={`${className} fluent-3d-icon shrink-0`} viewBox="0 0 24 24" fill="none">
-    <defs>
-      <linearGradient id="msn_tl" x1="2" y1="3" x2="12" y2="12" gradientUnits="userSpaceOnUse">
-        <stop offset="0%" stopColor="#38BDF8" />
-        <stop offset="100%" stopColor="#0284C7" />
-      </linearGradient>
-      <linearGradient id="msn_tr" x1="12" y1="3" x2="22" y2="12" gradientUnits="userSpaceOnUse">
-        <stop offset="0%" stopColor="#4ADE80" />
-        <stop offset="100%" stopColor="#16A34A" />
-      </linearGradient>
-      <linearGradient id="msn_bl" x1="2" y1="12" x2="12" y2="21" gradientUnits="userSpaceOnUse">
-        <stop offset="0%" stopColor="#F43F5E" />
-        <stop offset="100%" stopColor="#E11D48" />
-      </linearGradient>
-      <linearGradient id="msn_br" x1="12" y1="12" x2="22" y2="21" gradientUnits="userSpaceOnUse">
-        <stop offset="0%" stopColor="#FACC15" />
-        <stop offset="100%" stopColor="#EA580C" />
-      </linearGradient>
-    </defs>
-    <path
-      d="M3 5.5C3 4.1 4.4 3.2 5.7 3.8L11.5 6.8V12.5L4.4 9.5C3.5 9.1 3 8.2 3 7.2V5.5Z"
-      fill="url(#msn_tl)"
-    />
-    <path
-      d="M21 5.5C21 4.1 19.6 3.2 18.3 3.8L12.5 6.8V12.5L19.6 9.5C20.5 9.1 21 8.2 21 7.2V5.5Z"
-      fill="url(#msn_tr)"
-    />
-    <path
-      d="M4.2 12.6L11.5 14.1V19.6L5.5 17.8C4.6 17.5 4 16.7 4 15.7V12.8C4 12.7 4.1 12.6 4.2 12.6Z"
-      fill="url(#msn_bl)"
-    />
-    <path
-      d="M19.8 12.6L12.5 14.1V19.6L18.5 17.8C19.4 17.5 20 16.7 20 15.7V12.8C20 12.7 19.9 12.6 19.8 12.6Z"
-      fill="url(#msn_br)"
-    />
-  </svg>
-);
-
-const WidgetsNavIcon: React.FC<{ active?: boolean; className?: string }> = ({
-  active,
-  className = "w-5 h-5",
-}) => (
-  <svg className={`${className} fluent-3d-icon shrink-0`} viewBox="0 0 24 24" fill="none">
-    <defs>
-      <linearGradient id="win_wid_1" x1="3" y1="3" x2="11" y2="11" gradientUnits="userSpaceOnUse">
-        <stop offset="0%" stopColor="#60A5FA" />
-        <stop offset="100%" stopColor="#0078D4" />
-      </linearGradient>
-      <linearGradient id="win_wid_2" x1="13" y1="3" x2="21" y2="21" gradientUnits="userSpaceOnUse">
-        <stop offset="0%" stopColor="#38BDF8" />
-        <stop offset="100%" stopColor="#0284C7" />
-      </linearGradient>
-    </defs>
-    <rect
-      x="3"
-      y="3"
-      width="8.5"
-      height="8.5"
-      rx="2"
-      fill={active ? "url(#win_wid_1)" : "#64748B"}
-      fillOpacity={active ? 1 : 0.72}
-    />
-    <rect
-      x="12.8"
-      y="3"
-      width="8.2"
-      height="12.5"
-      rx="2"
-      fill={active ? "url(#win_wid_2)" : "#94A3B8"}
-      fillOpacity={active ? 1 : 0.65}
-    />
-    <rect
-      x="3"
-      y="13"
-      width="8.5"
-      height="8"
-      rx="2"
-      fill={active ? "#0284C7" : "#64748B"}
-      fillOpacity={active ? 0.9 : 0.55}
-    />
-    <rect
-      x="12.8"
-      y="17"
-      width="8.2"
-      height="4"
-      rx="1.5"
-      fill={active ? "#38BDF8" : "#94A3B8"}
-      fillOpacity={active ? 0.85 : 0.55}
-    />
-  </svg>
-);
-
-// WinUI 3 Countdown Ring Preview & Card Component
+// Countdown Ring Component
 export const CountdownRing: React.FC<{ daysLeft: number; totalDays?: number; size?: number }> = ({
   daysLeft,
   totalDays = 2000,
@@ -638,7 +609,7 @@ export const CountdownRing: React.FC<{ daysLeft: number; totalDays?: number; siz
   );
 };
 
-// Shared Live Analog & Digital Clock Widget Face (WinUI 3 style)
+// Shared Live Analog & Digital Clock Widget Face
 export const ClockWidgetFace: React.FC<{
   mode: "analog" | "digital";
   now: Date;
@@ -710,7 +681,7 @@ export const ClockWidgetFace: React.FC<{
     );
   }
 
-  const dialSize = compact ? 104 : 114;
+  const dialSize = compact ? 86 : 114;
   const accentColor = isLightMode ? "#0078d4" : "#4cc2ff";
   const handMainColor = isLightMode ? "#111827" : "#f8fafc";
   const tickMajorColor = isLightMode ? "rgba(17,24,39,0.65)" : "rgba(255,255,255,0.75)";
@@ -719,7 +690,7 @@ export const ClockWidgetFace: React.FC<{
   const dialStroke = isLightMode ? "rgba(0,0,0,0.12)" : "rgba(255,255,255,0.16)";
 
   return (
-    <div className="flex items-center gap-3.5 py-0.5">
+    <div className={`flex items-center ${compact ? "gap-2.5 py-0" : "gap-3.5 py-0.5"}`}>
       <svg
         width={dialSize}
         height={dialSize}
@@ -746,7 +717,6 @@ export const ClockWidgetFace: React.FC<{
             />
           );
         })}
-        {/* Hour hand */}
         <line
           x1="60"
           y1="60"
@@ -757,7 +727,6 @@ export const ClockWidgetFace: React.FC<{
           strokeLinecap="round"
           transform={`rotate(${hourDeg} 60 60)`}
         />
-        {/* Minute hand */}
         <line
           x1="60"
           y1="60"
@@ -768,7 +737,6 @@ export const ClockWidgetFace: React.FC<{
           strokeLinecap="round"
           transform={`rotate(${minDeg} 60 60)`}
         />
-        {/* Second hand */}
         <line
           x1="60"
           y1="70"
@@ -783,12 +751,16 @@ export const ClockWidgetFace: React.FC<{
         <circle cx="60" cy="60" r="1.4" fill={isLightMode ? "#ffffff" : "#111827"} />
       </svg>
 
-      <div className="min-w-0 flex-1 space-y-1">
-        <div className="text-[19px] font-light tabular-nums leading-tight">
+      <div className="min-w-0 flex-1 space-y-0.5">
+        <div
+          className={`${compact ? "text-[17px]" : "text-[19px]"} font-light tabular-nums leading-tight`}
+        >
           {clockPrefs.use24HourClock ? parts.timeWithoutPeriod : parts.hour12Text}{" "}
-          {!clockPrefs.use24HourClock && <span className="text-[12px] font-semibold">{ampm}</span>}
+          {!clockPrefs.use24HourClock && <span className="text-[11px] font-semibold">{ampm}</span>}
         </div>
-        <div className="text-[12px] font-medium truncate">{dateLine}</div>
+        <div className={`${compact ? "text-[11.5px]" : "text-[12px]"} font-medium truncate`}>
+          {dateLine}
+        </div>
         <div
           className="text-[10.5px] truncate"
           style={{
@@ -802,178 +774,1420 @@ export const ClockWidgetFace: React.FC<{
   );
 };
 
-// Morphing Vertical Pill Indicator matching WinUI 3 WindowAppSidebar animation
-const WidgetsMorphingVerticalIndicator: React.FC<{
-  containerRef: React.RefObject<HTMLElement | null>;
-  dependencyKey: string;
-  reduceMotion?: boolean;
-  isLightMode?: boolean;
-}> = ({ containerRef, dependencyKey, reduceMotion = false, isLightMode = false }) => {
-  const [bounds, setBounds] = useState<{
-    top: number;
-    left: number;
-    height: number;
-    visible: boolean;
-  }>({ top: 0, left: 6, height: 48, visible: false });
-
-  const prevTopRef = useRef<number | null>(null);
-  const [stretchKey, setStretchKey] = useState(0);
-
-  useLayoutEffect(() => {
-    let isCancelled = false;
-    let observer: ResizeObserver | null = null;
-    let mutationObserver: MutationObserver | null = null;
-    let rafId: number | null = null;
-    let timer1: ReturnType<typeof setTimeout> | null = null;
-    let timer2: ReturnType<typeof setTimeout> | null = null;
-
-    const measure = () => {
-      if (isCancelled) return;
-      const container = containerRef.current;
-      if (!container) return;
-
-      const activeEl = container.querySelector('[data-nav-active="true"]') as HTMLElement | null;
-      if (!activeEl) {
-        setBounds((prev) => (prev.visible ? { ...prev, visible: false } : prev));
-        return;
-      }
-
-      const containerRect = container.getBoundingClientRect();
-      const activeRect = activeEl.getBoundingClientRect();
-      const top = Math.round(activeRect.top - containerRect.top + container.scrollTop);
-      const left = Math.round(activeRect.left - containerRect.left);
-      const height = Math.round(activeRect.height);
-
-      if (height > 0) {
-        setBounds({ top, left, height, visible: true });
-      }
-    };
-
-    measure();
-    rafId = requestAnimationFrame(measure);
-    timer1 = setTimeout(measure, 40);
-    timer2 = setTimeout(measure, 160);
-
-    const container = containerRef.current;
-    if (container) {
-      observer = new ResizeObserver(() => measure());
-      observer.observe(container);
-
-      mutationObserver = new MutationObserver(() => measure());
-      mutationObserver.observe(container, {
-        attributes: true,
-        attributeFilter: ["data-nav-active"],
-        subtree: true,
-      });
-    }
-
-    return () => {
-      isCancelled = true;
-      if (rafId) cancelAnimationFrame(rafId);
-      if (timer1) clearTimeout(timer1);
-      if (timer2) clearTimeout(timer2);
-      if (observer) observer.disconnect();
-      if (mutationObserver) mutationObserver.disconnect();
-    };
-  }, [dependencyKey, containerRef]);
-
-  const INDICATOR_HEIGHT = 18;
-  const centeredTop = bounds.top + Math.round((bounds.height - INDICATOR_HEIGHT) / 2);
-
-  useEffect(() => {
-    if (bounds.visible) {
-      if (
-        !reduceMotion &&
-        prevTopRef.current !== null &&
-        Math.abs(prevTopRef.current - centeredTop) > 2
-      ) {
-        setStretchKey((k) => k + 1);
-      }
-      prevTopRef.current = centeredTop;
-    } else {
-      prevTopRef.current = null;
-    }
-  }, [centeredTop, bounds.visible, reduceMotion]);
-
-  if (!bounds.visible) return null;
-
-  return (
-    <motion.div
-      aria-hidden="true"
-      className="absolute w-[3px] h-[18px] z-30 pointer-events-none rounded-full"
-      initial={false}
-      animate={{
-        top: centeredTop,
-        left: bounds.left,
-        opacity: bounds.visible ? 1 : 0,
-      }}
-      transition={
-        reduceMotion
-          ? { duration: 0 }
-          : {
-              top: {
-                duration: 0.38,
-                ease: [0.4, 0.0, 0.2, 1],
-              },
-              left: {
-                duration: 0.38,
-                ease: [0.4, 0.0, 0.2, 1],
-              },
-              opacity: {
-                duration: 0.15,
-              },
-            }
-      }
-    >
-      <motion.div
-        key={`widgets-pill-stretch-${stretchKey}`}
-        className="w-full h-full rounded-full origin-center"
-        style={{ backgroundColor: isLightMode ? "#0067c0" : "#4cc2ff" }}
-        initial={{ scaleY: 1 }}
-        animate={{
-          scaleY: !reduceMotion && stretchKey > 0 ? [1, 2.2, 1] : 1,
-        }}
-        transition={
-          reduceMotion
-            ? { duration: 0 }
-            : {
-                duration: 0.38,
-                times: [0, 0.5, 1],
-                ease: [0.4, 0.0, 0.2, 1],
-              }
-        }
-      />
-    </motion.div>
-  );
+export const getWidgetSpanClass = (size: WidgetSize, isExpanded = false): string => {
+  if (size === "large") {
+    return "col-span-2 sm:col-span-4 row-span-4";
+  }
+  if (size === "wide") {
+    return isExpanded
+      ? "col-span-2 sm:col-span-4 row-span-3"
+      : "col-span-2 sm:col-span-4 row-span-2";
+  }
+  return "col-span-1 sm:col-span-2 row-span-2";
 };
 
-// Reusable WinUI 3 Toggle Switch
-const WinUIToggle: React.FC<{
-  checked: boolean;
-  onChange: () => void;
-  ariaLabel: string;
-}> = ({ checked, onChange, ariaLabel }) => (
-  <button
-    type="button"
-    role="switch"
-    aria-checked={checked}
-    aria-label={ariaLabel}
-    onClick={onChange}
-    className={`relative inline-flex items-center w-[42px] h-[22px] rounded-full transition-colors cursor-pointer shrink-0 border ${
-      checked
-        ? "bg-[#0067c0] dark:bg-[#4cc2ff] border-transparent"
-        : "bg-black/[0.06] dark:bg-white/[0.08] border-black/30 dark:border-white/35"
-    }`}
-  >
-    <span
-      className={`inline-block w-[14px] h-[14px] rounded-full transition-transform ${
-        checked
-          ? "translate-x-[23px] bg-white dark:bg-[#111827]"
-          : "translate-x-[3px] bg-black/60 dark:bg-white/75"
-      }`}
-    />
-  </button>
-);
+interface WidgetPreviewCardProps {
+  widgetId: WidgetId;
+  size: WidgetSize;
+  prefs?: WidgetsPreferences;
+}
+
+interface InternalWidgetRendererProps {
+  id: WidgetId;
+  size: WidgetSize;
+  prefs: WidgetsPreferences;
+  updatePrefs: (updater: (prev: WidgetsPreferences) => WidgetsPreferences) => void;
+  activeWeather: CityWeather;
+  galleryPhotos: GalleryMediaItem[];
+  photoIdx: number;
+  setPhotoIdx: React.Dispatch<React.SetStateAction<number>>;
+  clockNow: Date;
+  isLightMode: boolean;
+  isPreview: boolean;
+  isCityPickerOpen: boolean;
+  setIsCityPickerOpen: React.Dispatch<React.SetStateAction<boolean>>;
+  showFullForecast: boolean;
+  setShowFullForecast: React.Dispatch<React.SetStateAction<boolean>>;
+  showExpandedMarkets: boolean;
+  setShowExpandedMarkets: React.Dispatch<React.SetStateAction<boolean>>;
+  tipIndex: number;
+  setTipIndex: React.Dispatch<React.SetStateAction<number>>;
+  gamesPage: 0 | 1;
+  setGamesPage: React.Dispatch<React.SetStateAction<0 | 1>>;
+  quizExpanded: boolean;
+  setQuizExpanded: React.Dispatch<React.SetStateAction<boolean>>;
+  quizChoice: number | null;
+  setQuizChoice: React.Dispatch<React.SetStateAction<number | null>>;
+  countdownEventIdx: number;
+  setCountdownEventIdx: React.Dispatch<React.SetStateAction<number>>;
+  timerSeconds: number;
+  timerRunning: boolean;
+  setTimerSeconds: React.Dispatch<React.SetStateAction<number>>;
+  setTimerRunning: React.Dispatch<React.SetStateAction<boolean>>;
+  focusSeconds: number;
+  focusRunning: boolean;
+  setFocusSeconds: React.Dispatch<React.SetStateAction<number>>;
+  setFocusRunning: React.Dispatch<React.SetStateAction<boolean>>;
+  onLaunchRoute: (route: string, state?: any) => void;
+  onClose: () => void;
+  renderMenu: (id: WidgetId) => React.ReactNode;
+}
+
+const TIPS_LIST = [
+  {
+    title: "Use clipboard history",
+    body: "Select Sodium key + V to view your clipboard history and paste from it.",
+  },
+  {
+    title: "Quick Direct Command",
+    body: "Press Ctrl + Shift + R or click the terminal icon in the tray to run /vivetool or theme commands.",
+  },
+  {
+    title: "Pin windows & layouts",
+    body: "Drag Dockbar icons to reorder them, or right-click the desktop to switch wallpapers and themes.",
+  },
+];
+
+const COUNTDOWN_MILESTONES = [
+  { label: "First day of school", days: 1365, color: "#f59e0b" },
+  { label: "Off work", days: 3, color: "#0ea5e9" },
+  { label: "Lunch", days: 1, color: "#10b981" },
+  { label: "Leave for vacation", days: 42, color: "#22c55e" },
+  { label: "Volunteer event", days: 19, color: "#ef4444" },
+];
+
+const SPORTS_FEED = [
+  {
+    badge: "Live · 68'",
+    title: "Arsenal 2 - 1 Chelsea",
+    sub: "Emirates Stadium, London",
+    stat: "MD 12",
+  },
+  {
+    badge: "Final",
+    title: "Liverpool 3 - 0 Aston Villa",
+    sub: "Anfield",
+    stat: "FT",
+  },
+];
+
+const formatTimer = (secs: number) => {
+  const m = Math.floor(secs / 60)
+    .toString()
+    .padStart(2, "0");
+  const s = (secs % 60).toString().padStart(2, "0");
+  return `${m}:${s}`;
+};
+
+const renderWidgetCardSurface = ({
+  id,
+  size,
+  prefs,
+  updatePrefs,
+  activeWeather,
+  galleryPhotos,
+  photoIdx,
+  setPhotoIdx,
+  clockNow,
+  isLightMode,
+  isPreview,
+  isCityPickerOpen,
+  setIsCityPickerOpen,
+  showFullForecast,
+  setShowFullForecast,
+  showExpandedMarkets,
+  setShowExpandedMarkets,
+  tipIndex,
+  setTipIndex,
+  gamesPage,
+  setGamesPage,
+  quizExpanded,
+  setQuizExpanded,
+  quizChoice,
+  setQuizChoice,
+  countdownEventIdx,
+  setCountdownEventIdx,
+  timerSeconds,
+  timerRunning,
+  setTimerSeconds,
+  setTimerRunning,
+  focusSeconds,
+  focusRunning,
+  setFocusSeconds,
+  setFocusRunning,
+  onLaunchRoute,
+  onClose,
+  renderMenu,
+}: InternalWidgetRendererProps): React.ReactNode => {
+  const isSmall = size === "small";
+  const isLarge = size === "large";
+
+  // Translucent macOS-inspired floating widget card surface
+  const cardSurfaceClass =
+    "rounded-[18px] border border-white/55 dark:border-white/[0.14] bg-white/80 dark:bg-[#1e222b]/80 backdrop-blur-2xl shadow-[0_12px_32px_rgba(0,0,0,0.18),0_2px_8px_rgba(0,0,0,0.08)] dark:shadow-[0_14px_36px_rgba(0,0,0,0.45)] transition-all";
+
+  const linkTextStyle: React.CSSProperties = {
+    color: isLightMode ? "#0067c0" : "#4cc2ff",
+  };
+
+  const mutedTextStyle: React.CSSProperties = {
+    color: isLightMode ? "rgba(17, 24, 39, 0.65)" : "rgba(255, 255, 255, 0.68)",
+  };
+
+  switch (id) {
+    case "weather": {
+      const showHourlyBlock = isLarge || (size === "wide" && showFullForecast);
+      return (
+        <div
+          key="weather"
+          data-widget-size={size}
+          className={`${cardSurfaceClass} h-full ${isSmall ? "p-3.5" : "p-4"} flex flex-col justify-between`}
+        >
+          <div className="min-h-0 flex-1 flex flex-col">
+            <div className="flex items-center justify-between gap-2 mb-2 relative">
+              <button
+                type="button"
+                onClick={() => !isPreview && setIsCityPickerOpen((v) => !v)}
+                className="flex items-center gap-1.5 text-[13px] font-medium hover:bg-black/[0.05] dark:hover:bg-white/[0.08] px-2 py-1 -ml-2 rounded-[6px] transition-colors cursor-pointer border-none bg-transparent min-w-0"
+              >
+                <span className="w-4 h-4 rounded-full bg-amber-400/20 flex items-center justify-center shrink-0">
+                  <MapPin className="w-3 h-3" style={{ color: "#f59e0b" }} />
+                </span>
+                <span className="truncate">{activeWeather.city}</span>
+                {!isPreview && <ChevronDown className="w-3.5 h-3.5 opacity-60 shrink-0" />}
+              </button>
+              {renderMenu("weather")}
+
+              <AnimatePresence>
+                {isCityPickerOpen && !isPreview && (
+                  <motion.div
+                    initial={{ opacity: 0, y: -4 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={{ opacity: 0, y: -4 }}
+                    className="absolute left-0 top-8 w-[190px] rounded-[8px] border border-black/10 dark:border-white/12 bg-white/95 dark:bg-[#25282e]/95 backdrop-blur-2xl p-1 shadow-xl z-40"
+                  >
+                    {CITY_WEATHER_DATA.map((c) => (
+                      <button
+                        key={c.id}
+                        type="button"
+                        onClick={() => {
+                          updatePrefs((p) => ({ ...p, selectedCityId: c.id }));
+                          setIsCityPickerOpen(false);
+                        }}
+                        className="w-full h-8 px-2.5 rounded-[5px] flex items-center justify-between text-[12px] hover:bg-black/[0.06] dark:hover:bg-white/[0.08] cursor-pointer border-none bg-transparent"
+                      >
+                        <span>{c.city}</span>
+                        <span className="tabular-nums font-medium">{c.temp}°C</span>
+                      </button>
+                    ))}
+                  </motion.div>
+                )}
+              </AnimatePresence>
+            </div>
+
+            {isSmall ? (
+              <div className="flex-1 flex flex-col justify-between">
+                <div className="flex items-center gap-2.5">
+                  <FluentWeatherIcon type={activeWeather.condition} className="w-10 h-10" />
+                  <div className="min-w-0">
+                    <div className="flex items-start leading-none">
+                      <span className="text-[28px] font-light tabular-nums tracking-tight">
+                        {activeWeather.temp}
+                      </span>
+                      <span className="text-[12px] font-medium mt-0.5 ml-0.5">°C</span>
+                    </div>
+                    <div className="text-[11.5px] font-medium mt-0.5 truncate">
+                      {activeWeather.conditionLabel}
+                    </div>
+                  </div>
+                </div>
+                <div className="grid grid-cols-3 gap-1 pt-2 border-t border-black/[0.06] dark:border-white/[0.08] text-center">
+                  {activeWeather.daily.slice(0, 3).map((d) => (
+                    <div key={d.day} className="flex flex-col items-center gap-0.5">
+                      <span className="text-[10.5px]" style={mutedTextStyle}>
+                        {d.day}
+                      </span>
+                      <FluentWeatherIcon type={d.icon} className="w-4 h-4" />
+                      <span className="text-[10.5px] font-semibold tabular-nums">{d.high}°</span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            ) : (
+              <>
+                <div className="flex flex-col sm:flex-row sm:items-center gap-4">
+                  <div className="flex items-center gap-3 min-w-0 sm:w-[44%]">
+                    <FluentWeatherIcon
+                      type={activeWeather.condition}
+                      className={isLarge ? "w-14 h-14" : "w-12 h-12"}
+                    />
+                    <div className="min-w-0">
+                      <div className="flex items-start leading-none">
+                        <span
+                          className={`${isLarge ? "text-[40px]" : "text-[34px]"} font-light tabular-nums tracking-tight`}
+                        >
+                          {activeWeather.temp}
+                        </span>
+                        <span className="text-[13px] font-medium mt-1 ml-0.5">°C</span>
+                      </div>
+                      <p
+                        className="text-[11.5px] leading-snug mt-1 line-clamp-2"
+                        style={mutedTextStyle}
+                      >
+                        {activeWeather.summary}
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="flex-1 grid grid-cols-5 gap-1 text-center py-1.5 sm:border-l sm:border-black/[0.06] sm:dark:border-white/[0.08] sm:pl-3">
+                    {activeWeather.daily.map((d) => (
+                      <div key={d.day} className="flex flex-col items-center gap-1">
+                        <span className="text-[11px] font-medium">{d.day}</span>
+                        <FluentWeatherIcon type={d.icon} className="w-6 h-6" />
+                        <div className="flex flex-col leading-tight tabular-nums">
+                          <span className="text-[11.5px] font-semibold">{d.high}°</span>
+                          <span className="text-[10.5px]" style={mutedTextStyle}>
+                            {d.low}°
+                          </span>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+
+                {showHourlyBlock && (
+                  <div className="mt-3 pt-3 border-t border-black/[0.06] dark:border-white/[0.08] space-y-3">
+                    <div className="grid grid-cols-5 gap-1 text-center">
+                      {activeWeather.hourly.map((h) => (
+                        <div key={h.time} className="flex flex-col items-center gap-1">
+                          <span className="text-[10.5px]" style={mutedTextStyle}>
+                            {h.time}
+                          </span>
+                          <span className="text-[12px] font-semibold tabular-nums">{h.temp}°</span>
+                          <span
+                            className="inline-flex items-center gap-0.5 text-[10.5px] tabular-nums"
+                            style={mutedTextStyle}
+                          >
+                            <Droplets
+                              className="w-2.5 h-2.5 fluent-3d-icon"
+                              style={{ color: "#0284c7" }}
+                            />
+                            {h.rain}%
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                    <div className="pt-2 border-t border-black/[0.06] dark:border-white/[0.08] flex flex-wrap items-center justify-between gap-3 text-[11.5px]">
+                      <span className="flex items-center gap-1.5 tabular-nums">
+                        <Wind className="w-3.5 h-3.5" style={mutedTextStyle} />
+                        {activeWeather.wind}
+                      </span>
+                      <span className="flex items-center gap-1.5 tabular-nums">
+                        <Droplets className="w-3.5 h-3.5" style={mutedTextStyle} />
+                        {activeWeather.humidity}%
+                      </span>
+                      <span className="flex items-center gap-1.5">
+                        <Sun className="w-3.5 h-3.5" style={mutedTextStyle} />
+                        {activeWeather.aqi}
+                      </span>
+                    </div>
+                  </div>
+                )}
+              </>
+            )}
+          </div>
+
+          <div className="mt-2 pt-1 flex items-center justify-between shrink-0">
+            {size === "wide" ? (
+              <button
+                type="button"
+                onClick={() => !isPreview && setShowFullForecast((v) => !v)}
+                className="text-[12px] font-medium hover:underline cursor-pointer border-none bg-transparent"
+                style={linkTextStyle}
+              >
+                {showFullForecast ? "Hide hourly forecast" : "Hourly forecast"}
+              </button>
+            ) : (
+              <span className="text-[11px] tabular-nums" style={mutedTextStyle}>
+                {isSmall ? `Humidity ${activeWeather.humidity}%` : "5-day & hourly outlook"}
+              </span>
+            )}
+            {!isPreview && (
+              <button
+                type="button"
+                onClick={() => {
+                  onLaunchRoute("/weather");
+                  onClose();
+                }}
+                className="text-[12px] font-medium hover:underline cursor-pointer border-none bg-transparent"
+                style={linkTextStyle}
+              >
+                Open Weather
+              </button>
+            )}
+          </div>
+        </div>
+      );
+    }
+
+    case "photos": {
+      const currentPhoto = galleryPhotos[photoIdx % Math.max(1, galleryPhotos.length)];
+      const imgSrc =
+        currentPhoto?.thumbnailUrl ||
+        currentPhoto?.url ||
+        "/__l5e/assets-v1/2c108608-55cb-41a9-a59b-78aae9df8baa/04-Pink_Orange_LM-4K_2ba4977f.png";
+      return (
+        <div
+          key="photos"
+          data-widget-size={size}
+          className={`${cardSurfaceClass} h-full relative flex flex-col justify-between group`}
+        >
+          {/* Separate clipped backdrop wrapper so the '...' context menu is never clipped */}
+          <div className="absolute inset-0 overflow-hidden rounded-[18px] pointer-events-none">
+            <img
+              src={imgSrc}
+              alt={currentPhoto?.title || "Gallery photo highlight"}
+              referrerPolicy="no-referrer"
+              className="w-full h-full object-cover"
+            />
+            <div className="absolute inset-0 bg-gradient-to-b from-black/50 via-black/15 to-black/75" />
+          </div>
+
+          <div
+            className={`relative z-20 ${isLarge ? "p-4" : "p-3.5"} flex items-center justify-between`}
+          >
+            <div className="flex items-center gap-2">
+              <Fluent3DGalleryIcon className="w-4.5 h-4.5" />
+              <span className="text-[12.5px] font-medium" style={{ color: "#ffffff" }}>
+                Photos
+              </span>
+            </div>
+            <div className="flex items-center gap-1">
+              {galleryPhotos.length > 1 && !isPreview && (
+                <button
+                  type="button"
+                  onClick={() => setPhotoIdx((i) => (i + 1) % galleryPhotos.length)}
+                  className="h-6 px-2 rounded-[5px] bg-white/15 hover:bg-white/25 text-[11px] cursor-pointer border-none"
+                  style={{ color: "#ffffff" }}
+                >
+                  Next
+                </button>
+              )}
+              {renderMenu("photos")}
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={() => {
+              if (isPreview) return;
+              onLaunchRoute("/photos");
+              onClose();
+            }}
+            className={`relative z-10 ${isLarge ? "p-5" : "p-3.5"} text-left cursor-pointer border-none bg-transparent w-full`}
+          >
+            <p
+              className={`${isLarge ? "text-[15px]" : "text-[12.5px]"} font-medium leading-snug line-clamp-2`}
+              style={{ color: "#ffffff" }}
+            >
+              {currentPhoto ? currentPhoto.title : "Browse your saved photos and memories."}
+            </p>
+            <span className="inline-block mt-1 text-[11px] underline" style={{ color: "#93c5fd" }}>
+              Open Photos
+            </span>
+          </button>
+        </div>
+      );
+    }
+
+    case "markets": {
+      const showExtended = isLarge || (size === "wide" && showExpandedMarkets);
+      const topQuotes = [
+        { name: "S&P 500", change: "+0.07%", price: "7,329.04", up: true },
+        { name: "DOW", change: "-1.11%", price: "50,198.17", up: false },
+        { name: "NASDAQ", change: "-0.18%", price: "24,385.99", up: false },
+      ];
+      return (
+        <div
+          key="markets"
+          data-widget-size={size}
+          className={`${cardSurfaceClass} h-full ${isSmall ? "p-3.5" : "p-4"} flex flex-col justify-between`}
+        >
+          <div>
+            <div className="flex items-center justify-between mb-2.5">
+              <div className="flex items-center gap-2">
+                <svg className="w-4 h-4 fluent-3d-icon" viewBox="0 0 20 20" fill="none">
+                  <path
+                    d="M3 14L8 9L11.5 12L17 6"
+                    stroke="#16A34A"
+                    strokeWidth="2.2"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  />
+                  <path
+                    d="M13 6H17V10"
+                    stroke="#16A34A"
+                    strokeWidth="2.2"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  />
+                </svg>
+                <span className="text-[13px] font-medium">Markets</span>
+              </div>
+              {renderMenu("markets")}
+            </div>
+
+            {isSmall ? (
+              <div className="space-y-2">
+                {topQuotes.map((m) => (
+                  <div key={m.name} className="flex items-center justify-between text-[11.5px]">
+                    <span className="font-semibold truncate">{m.name}</span>
+                    <div className="flex items-center gap-2 tabular-nums">
+                      <span>{m.price}</span>
+                      <span
+                        className="font-semibold"
+                        style={{
+                          color: m.up
+                            ? isLightMode
+                              ? "#15803d"
+                              : "#4ade80"
+                            : isLightMode
+                              ? "#c42b1c"
+                              : "#fb7185",
+                        }}
+                      >
+                        {m.change}
+                      </span>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <>
+                <div className="grid grid-cols-3 gap-2">
+                  {topQuotes.map((m) => (
+                    <div key={m.name} className="space-y-0.5">
+                      <div className="text-[12px] font-semibold truncate">{m.name}</div>
+                      <div
+                        className="text-[12px] font-semibold tabular-nums"
+                        style={{
+                          color: m.up
+                            ? isLightMode
+                              ? "#15803d"
+                              : "#4ade80"
+                            : isLightMode
+                              ? "#c42b1c"
+                              : "#fb7185",
+                        }}
+                      >
+                        {m.change}
+                      </div>
+                      <div className="text-[12px] font-medium tabular-nums">{m.price}</div>
+                    </div>
+                  ))}
+                </div>
+
+                {showExtended && (
+                  <div className="mt-3 pt-2.5 border-t border-black/[0.06] dark:border-white/[0.08] space-y-2 text-[12px]">
+                    {[
+                      { name: "VN-INDEX", change: "+0.84%", price: "1,284.50" },
+                      { name: "GOLD", change: "+0.42%", price: "2,695.10" },
+                      { name: "BTC/USD", change: "+1.65%", price: "92,410.00" },
+                    ].map((row) => (
+                      <div
+                        key={row.name}
+                        className="flex items-center justify-between tabular-nums"
+                      >
+                        <span className="font-medium">{row.name}</span>
+                        <div className="flex items-center gap-3">
+                          <span style={{ color: isLightMode ? "#15803d" : "#4ade80" }}>
+                            {row.change}
+                          </span>
+                          <span className="font-semibold">{row.price}</span>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </>
+            )}
+          </div>
+
+          {size === "wide" ? (
+            <button
+              type="button"
+              onClick={() => !isPreview && setShowExpandedMarkets((v) => !v)}
+              className="mt-2 text-[12px] font-medium hover:underline cursor-pointer border-none bg-transparent text-left"
+              style={linkTextStyle}
+            >
+              {showExpandedMarkets ? "Show less" : "See more in Markets"}
+            </button>
+          ) : (
+            <span className="text-[11px]" style={mutedTextStyle}>
+              Global indices snapshot
+            </span>
+          )}
+        </div>
+      );
+    }
+
+    case "tips": {
+      const currentTip = TIPS_LIST[tipIndex % TIPS_LIST.length];
+      return (
+        <div
+          key="tips"
+          data-widget-size={size}
+          className={`${cardSurfaceClass} h-full ${isSmall ? "p-3.5" : "p-4"} flex flex-col justify-between`}
+        >
+          <div className="min-h-0">
+            <div className="flex items-center justify-between mb-2">
+              <div className="flex items-center gap-2">
+                <svg className="w-4 h-4 fluent-3d-icon shrink-0" viewBox="0 0 20 20" fill="none">
+                  <path
+                    d="M10 2.5a5 5 0 0 0-3.2 8.85c.56.47.95 1.12 1.07 1.85h4.26c.12-.73.51-1.38 1.07-1.85A5 5 0 0 0 10 2.5Z"
+                    fill="#FBBF24"
+                  />
+                  <rect x="7.8" y="14.5" width="4.4" height="2.5" rx="1" fill="#94A3B8" />
+                </svg>
+                <span className="text-[13px] font-medium">Tips</span>
+              </div>
+              {renderMenu("tips")}
+            </div>
+
+            <div className="min-w-0">
+              <h4 className="text-[13px] font-semibold leading-snug">{currentTip.title}</h4>
+              <p
+                className={`text-[12px] mt-1 leading-relaxed ${isSmall ? "line-clamp-3" : ""}`}
+                style={mutedTextStyle}
+              >
+                {currentTip.body}
+              </p>
+            </div>
+
+            {isLarge && (
+              <div className="mt-4 pt-3 border-t border-black/[0.06] dark:border-white/[0.08] space-y-2.5">
+                {TIPS_LIST.map((tip, idx) => (
+                  <div
+                    key={tip.title}
+                    className={`rounded-[10px] p-2.5 border ${
+                      idx === tipIndex % TIPS_LIST.length
+                        ? "border-[#0078d4]/40 bg-[#0078d4]/8 dark:bg-[#4cc2ff]/10"
+                        : "border-black/[0.06] dark:border-white/[0.08] bg-black/[0.02] dark:bg-white/[0.03]"
+                    }`}
+                  >
+                    <div className="text-[12px] font-semibold">{tip.title}</div>
+                    <div className="text-[11px] mt-0.5 line-clamp-2" style={mutedTextStyle}>
+                      {tip.body}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+
+          <button
+            type="button"
+            onClick={() => !isPreview && setTipIndex((i) => (i + 1) % TIPS_LIST.length)}
+            className="mt-2 text-[12px] font-medium hover:underline cursor-pointer border-none bg-transparent text-left shrink-0"
+            style={linkTextStyle}
+          >
+            Next tip
+          </button>
+        </div>
+      );
+    }
+
+    case "games": {
+      const iconCls = isSmall ? "w-5 h-5" : "w-8 h-8";
+      const pageZeroTiles = [
+        {
+          label: "Craftmine",
+          bg: "linear-gradient(135deg,#22c55e,#15803d)",
+          route: "/craftmine",
+          icon: <Fluent3DCraftmineIcon className={iconCls} />,
+        },
+        {
+          label: "Ink Canvas",
+          bg: "linear-gradient(135deg,#06b6d4,#2563eb)",
+          route: "/draws",
+          icon: <Fluent3DDrawsIcon className={iconCls} />,
+        },
+        {
+          label: "Photopea",
+          bg: "linear-gradient(135deg,#10b981,#0f766e)",
+          route: "/photopea",
+          icon: <Fluent3DPhotopeaIcon className={iconCls} />,
+        },
+        {
+          label: "HTML Writer",
+          bg: "linear-gradient(135deg,#6366f1,#4338ca)",
+          route: "/html-writer",
+          icon: <Fluent3DHtmlWriterIcon className={iconCls} />,
+        },
+        {
+          label: "Screenbox",
+          bg: "linear-gradient(135deg,#f97316,#dc2626)",
+          route: "/screenbox",
+          icon: <Fluent3DScreenbugIcon className={iconCls} />,
+        },
+        {
+          label: "Camera",
+          bg: "linear-gradient(135deg,#3b82f6,#1d4ed8)",
+          route: "/camera",
+          icon: <Fluent3DCameraIcon className={iconCls} />,
+        },
+      ];
+      const pageOneTiles = [
+        {
+          label: "Watch TV",
+          bg: "linear-gradient(135deg,#ec4899,#be185d)",
+          route: "/live-tv",
+          icon: <Fluent3DWatchPreviewIcon className={iconCls} />,
+        },
+        {
+          label: "Notes",
+          bg: "linear-gradient(135deg,#0ea5e9,#0369a1)",
+          route: "/notes",
+          icon: <Fluent3DNotesIcon className={iconCls} />,
+        },
+        {
+          label: "Photos",
+          bg: "linear-gradient(135deg,#8b5cf6,#6d28d9)",
+          route: "/photos",
+          icon: <Fluent3DGalleryIcon className={iconCls} />,
+        },
+        {
+          label: "Clock",
+          bg: "linear-gradient(135deg,#0284c7,#0369a1)",
+          route: "/clock",
+          icon: (
+            <Clock
+              className={`${isSmall ? "w-5 h-5" : "w-6 h-6"} fluent-3d-icon`}
+              style={{ color: "#fff" }}
+            />
+          ),
+        },
+        {
+          label: "Channels",
+          bg: "linear-gradient(135deg,#f59e0b,#d97706)",
+          route: "/channels",
+          icon: (
+            <Sparkles
+              className={`${isSmall ? "w-5 h-5" : "w-6 h-6"} fluent-3d-icon`}
+              style={{ color: "#fff" }}
+            />
+          ),
+        },
+        {
+          label: "WinUI 3",
+          bg: "linear-gradient(135deg,#3b82f6,#1e40af)",
+          route: "/winui-3",
+          icon: (
+            <SlidersHorizontal
+              className={`${isSmall ? "w-5 h-5" : "w-6 h-6"} fluent-3d-icon`}
+              style={{ color: "#fff" }}
+            />
+          ),
+        },
+      ];
+      const tiles = gamesPage === 0 ? pageZeroTiles : pageOneTiles;
+
+      return (
+        <div
+          key="games"
+          data-widget-size={size}
+          className={`${cardSurfaceClass} h-full ${isSmall ? "p-3.5" : "p-4"} flex flex-col justify-between`}
+        >
+          <div>
+            <div className="flex items-center justify-between mb-2">
+              <div className="flex items-center gap-2">
+                <svg className="w-4 h-4 fluent-3d-icon" viewBox="0 0 20 20" fill="none">
+                  <rect x="3" y="4" width="6" height="12" rx="1.5" fill="#3B82F6" />
+                  <rect x="11" y="4" width="6" height="12" rx="1.5" fill="#EC4899" />
+                </svg>
+                <span className="text-[13px] font-medium">Casual Games</span>
+              </div>
+              {renderMenu("games")}
+            </div>
+
+            <div
+              className={`grid ${size === "wide" ? "grid-cols-6 gap-2" : "grid-cols-3 gap-1.5"}`}
+            >
+              {tiles.map((t) => (
+                <button
+                  key={t.label}
+                  type="button"
+                  onClick={() => {
+                    if (isPreview) return;
+                    onLaunchRoute(t.route);
+                    onClose();
+                  }}
+                  title={t.label}
+                  style={{ background: t.bg }}
+                  className={`${
+                    isSmall ? "h-[48px]" : isLarge ? "aspect-square" : "h-[78px]"
+                  } rounded-[10px] flex flex-col items-center justify-center gap-0.5 p-1 hover:scale-[1.03] active:scale-[0.97] transition-transform cursor-pointer border border-black/10 dark:border-white/10 shadow-xs overflow-hidden`}
+                >
+                  {t.icon}
+                  <span
+                    className="text-[9.5px] font-medium truncate w-full text-center"
+                    style={{ color: "#ffffff" }}
+                  >
+                    {t.label}
+                  </span>
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="mt-2 flex items-center justify-between">
+            <div className="flex items-center gap-1.5">
+              {[0, 1].map((p) => (
+                <button
+                  key={p}
+                  type="button"
+                  aria-label={`Games page ${p + 1}`}
+                  onClick={() => !isPreview && setGamesPage(p as 0 | 1)}
+                  className={`w-1.5 h-1.5 rounded-full cursor-pointer border-none transition-colors ${
+                    gamesPage === p
+                      ? "bg-[#0078d4] dark:bg-[#4cc2ff]"
+                      : "bg-black/25 dark:bg-white/25"
+                  }`}
+                />
+              ))}
+            </div>
+            {!isPreview && (
+              <button
+                type="button"
+                onClick={() => {
+                  onLaunchRoute("/craftmine");
+                  onClose();
+                }}
+                className="text-[12px] font-medium hover:underline cursor-pointer border-none bg-transparent"
+                style={linkTextStyle}
+              >
+                Explore games
+              </button>
+            )}
+          </div>
+        </div>
+      );
+    }
+
+    case "phone-link":
+      return (
+        <div
+          key="phone-link"
+          data-widget-size={size}
+          className={`${cardSurfaceClass} h-full ${isSmall ? "p-3.5" : "p-4"} flex flex-col justify-between`}
+        >
+          <div className="flex items-center justify-between mb-1.5">
+            <div className="flex items-center gap-2">
+              <svg className="w-4 h-4 fluent-3d-icon" viewBox="0 0 20 20" fill="none">
+                <rect x="5" y="2" width="10" height="16" rx="2" fill="#0284C7" />
+                <rect x="6.5" y="4" width="7" height="10.5" rx="1" fill="#BAE6FD" />
+              </svg>
+              <span className="text-[13px] font-medium">Phone Link</span>
+            </div>
+            {renderMenu("phone-link")}
+          </div>
+          <div>
+            <h4 className="text-[13px] font-semibold">Mobile device sync</h4>
+            <p
+              className={`mt-1 text-[12px] leading-relaxed ${isSmall ? "line-clamp-3" : ""}`}
+              style={mutedTextStyle}
+            >
+              Make calls, reply to messages, and view phone notifications right on your desktop.
+            </p>
+          </div>
+          {!isPreview ? (
+            <button
+              type="button"
+              onClick={() => {
+                onLaunchRoute("/project-odion");
+                onClose();
+              }}
+              className="mt-2 text-[12px] font-medium hover:underline cursor-pointer border-none bg-transparent text-left"
+              style={linkTextStyle}
+            >
+              Manage device link
+            </button>
+          ) : (
+            <span className="text-[11px]" style={mutedTextStyle}>
+              Connected via Sodium Account
+            </span>
+          )}
+        </div>
+      );
+
+    case "daily-wonder":
+      return (
+        <div
+          key="daily-wonder"
+          data-widget-size={size}
+          className={`${cardSurfaceClass} h-full ${isSmall ? "p-3.5" : "p-4"} flex flex-col justify-between`}
+        >
+          <div>
+            <div className="flex items-center justify-between mb-2.5">
+              <div className="flex items-center gap-2">
+                <div className="w-4 h-4 rounded-[4px] bg-[#6366f1] flex items-center justify-center">
+                  <Play
+                    className="w-2.5 h-2.5 fluent-3d-icon"
+                    style={{ color: "#fff", fill: "#fff" }}
+                  />
+                </div>
+                <span className="text-[13px] font-medium">Daily Wonder</span>
+              </div>
+              {renderMenu("daily-wonder")}
+            </div>
+
+            <button
+              type="button"
+              onClick={() => {
+                if (isPreview) return;
+                onLaunchRoute("/live-tv");
+                onClose();
+              }}
+              className={`flex ${isSmall ? "flex-col items-start gap-2" : "items-center gap-3.5"} text-left cursor-pointer border-none bg-transparent w-full group`}
+            >
+              <img
+                src="/banners/vietnam_today.jpg"
+                alt="Daily Wonder stream"
+                referrerPolicy="no-referrer"
+                className={`${
+                  isSmall ? "w-full h-[64px]" : isLarge ? "w-full h-[180px]" : "w-[104px] h-[68px]"
+                } rounded-[10px] object-cover shrink-0 border border-black/10 dark:border-white/10`}
+              />
+              <div className="min-w-0 flex-1">
+                <div className="text-[11px] font-medium" style={mutedTextStyle}>
+                  Sodium Live TV
+                </div>
+                <div className="text-[12.5px] font-semibold leading-snug line-clamp-2 group-hover:underline">
+                  Vietnam&apos;s scenic broadcasts and live cultural programming
+                </div>
+              </div>
+            </button>
+          </div>
+
+          {!isPreview && (
+            <button
+              type="button"
+              onClick={() => {
+                onLaunchRoute("/live-tv");
+                onClose();
+              }}
+              className="mt-2 text-[12px] font-medium hover:underline cursor-pointer border-none bg-transparent text-left"
+              style={linkTextStyle}
+            >
+              Watch live streams
+            </button>
+          )}
+        </div>
+      );
+
+    case "daily-discovery":
+      return (
+        <div
+          key="daily-discovery"
+          data-widget-size={size}
+          className={`${cardSurfaceClass} h-full ${isSmall ? "p-3.5" : "p-4"} flex flex-col justify-between`}
+        >
+          <div>
+            <div className="flex items-center justify-between mb-2">
+              <div className="flex items-center gap-2">
+                <div
+                  className="w-4 h-4 rounded-[4px] bg-[#0ea5e9] flex items-center justify-center text-[10px] font-bold"
+                  style={{ color: "#fff" }}
+                >
+                  ?
+                </div>
+                <span className="text-[13px] font-medium">Daily Discovery</span>
+              </div>
+              {renderMenu("daily-discovery")}
+            </div>
+
+            <p className="text-[12.5px] font-semibold leading-snug line-clamp-3">
+              Which Vietnamese national channel broadcasts Thời sự 19h daily?
+            </p>
+
+            {(quizExpanded || isLarge) && (
+              <div className="mt-2.5 grid grid-cols-3 gap-1.5">
+                {["VTV1", "VTV3", "HTV7"].map((opt, idx) => {
+                  const picked = quizChoice === idx;
+                  const isCorrect = idx === 0;
+                  return (
+                    <button
+                      key={opt}
+                      type="button"
+                      onClick={() => !isPreview && setQuizChoice(idx)}
+                      className={`h-7 rounded-[6px] text-[11.5px] font-medium border cursor-pointer transition-colors ${
+                        picked
+                          ? isCorrect
+                            ? "bg-emerald-500/20 border-emerald-500"
+                            : "bg-rose-500/20 border-rose-500"
+                          : "bg-black/[0.04] dark:bg-white/[0.06] border-black/10 dark:border-white/10 hover:bg-black/[0.08]"
+                      }`}
+                    >
+                      {opt}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+
+          {!isLarge && (
+            <button
+              type="button"
+              onClick={() => !isPreview && setQuizExpanded((v) => !v)}
+              className="mt-2 text-[12px] font-medium hover:underline cursor-pointer border-none bg-transparent text-left"
+              style={linkTextStyle}
+            >
+              {quizExpanded ? "Hide quiz" : "Take the quiz"}
+            </button>
+          )}
+        </div>
+      );
+
+    case "countdown": {
+      const activeMilestone = COUNTDOWN_MILESTONES[countdownEventIdx % COUNTDOWN_MILESTONES.length];
+      return (
+        <div
+          key="countdown"
+          data-widget-size={size}
+          className={`${cardSurfaceClass} h-full ${isSmall ? "p-3.5" : "p-4"} flex flex-col justify-between`}
+        >
+          <div className="flex items-center justify-between mb-1">
+            <div className="flex items-center gap-2">
+              <Calendar className="w-4 h-4 fluent-3d-icon" style={{ color: "#0078d4" }} />
+              <span className="text-[13px] font-medium">Countdown</span>
+            </div>
+            {renderMenu("countdown")}
+          </div>
+
+          <div
+            className={`flex ${size === "wide" ? "flex-row items-center gap-4" : "flex-col items-center"} py-0.5`}
+          >
+            <CountdownRing
+              daysLeft={activeMilestone.days}
+              size={isSmall ? 88 : isLarge ? 160 : 108}
+            />
+            <div
+              className={`${isSmall ? "mt-1.5 flex items-center justify-center gap-1" : "mt-2 flex flex-wrap justify-center gap-1"}`}
+            >
+              {(isSmall ? [activeMilestone] : COUNTDOWN_MILESTONES).map((m, idx) => (
+                <button
+                  key={m.label}
+                  type="button"
+                  onClick={() =>
+                    !isPreview &&
+                    setCountdownEventIdx(
+                      isSmall ? (countdownEventIdx + 1) % COUNTDOWN_MILESTONES.length : idx,
+                    )
+                  }
+                  className={`px-2 py-0.5 rounded-[6px] text-[10.5px] border transition-colors cursor-pointer flex items-center gap-1 ${
+                    isSmall || countdownEventIdx === idx
+                      ? "bg-black/[0.08] dark:bg-white/[0.14] border-black/20 dark:border-white/25 font-semibold"
+                      : "bg-black/[0.03] dark:bg-white/[0.05] border-black/[0.06] dark:border-white/[0.08]"
+                  }`}
+                >
+                  <span className="truncate max-w-[140px]">{m.label}</span>
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
+      );
+    }
+
+    case "timer":
+      return (
+        <div
+          key="timer"
+          data-widget-size={size}
+          className={`${cardSurfaceClass} h-full ${isSmall ? "p-3.5" : "p-4"} flex flex-col justify-between`}
+        >
+          <div className="flex items-center justify-between mb-1">
+            <span className="text-[13px] font-medium">Timer</span>
+            {renderMenu("timer")}
+          </div>
+          <div className="text-center py-1">
+            <div
+              className={`${isLarge ? "text-[46px]" : "text-[34px]"} font-light tabular-nums tracking-tight`}
+            >
+              {formatTimer(timerSeconds)}
+            </div>
+            <div className="mt-2.5 flex items-center justify-center gap-2">
+              <button
+                type="button"
+                onClick={() => !isPreview && setTimerRunning((r) => !r)}
+                className="fluent-btn-primary h-7 px-3 rounded-[6px] bg-[#0078d4] text-[12px] font-medium flex items-center gap-1 cursor-pointer border-none"
+                style={{ color: "#ffffff" }}
+              >
+                {timerRunning ? <Pause className="w-3 h-3" /> : <Play className="w-3 h-3" />}
+                <span>{timerRunning ? "Pause" : "Start"}</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  if (isPreview) return;
+                  setTimerRunning(false);
+                  setTimerSeconds(300);
+                }}
+                className="h-7 px-2.5 rounded-[6px] bg-black/[0.06] dark:bg-white/[0.08] text-[12px] flex items-center gap-1 cursor-pointer border-none"
+              >
+                <RotateCcw className="w-3 h-3" />
+                <span>5m</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      );
+
+    case "focus-session":
+      return (
+        <div
+          key="focus-session"
+          data-widget-size={size}
+          className={`${cardSurfaceClass} h-full ${isSmall ? "p-3.5" : "p-4"} flex flex-col justify-between`}
+        >
+          <div className="flex items-center justify-between mb-1">
+            <span className="text-[13px] font-medium">Focus session</span>
+            {renderMenu("focus-session")}
+          </div>
+          <div className="text-center py-1">
+            <div className={`${isLarge ? "text-[44px]" : "text-[32px]"} font-light tabular-nums`}>
+              {formatTimer(focusSeconds)}
+            </div>
+            <div className="text-[11.5px] mt-0.5" style={mutedTextStyle}>
+              Deep work · 25 min block
+            </div>
+            <div className="mt-2.5 flex items-center justify-center gap-2">
+              <button
+                type="button"
+                onClick={() => !isPreview && setFocusRunning((r) => !r)}
+                className="fluent-btn-primary h-7 px-3 rounded-[6px] bg-[#0078d4] text-[12px] font-medium cursor-pointer border-none"
+                style={{ color: "#ffffff" }}
+              >
+                {focusRunning ? "Pause focus" : "Start focus"}
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  if (isPreview) return;
+                  setFocusRunning(false);
+                  setFocusSeconds(1500);
+                }}
+                className="h-7 px-2.5 rounded-[6px] bg-black/[0.06] dark:bg-white/[0.08] text-[12px] cursor-pointer border-none"
+              >
+                Reset
+              </button>
+            </div>
+          </div>
+        </div>
+      );
+
+    case "watchlist":
+      return (
+        <div
+          key="watchlist"
+          data-widget-size={size}
+          className={`${cardSurfaceClass} h-full ${isSmall ? "p-3.5" : "p-4"} flex flex-col justify-between`}
+        >
+          <div className="flex items-center justify-between mb-2">
+            <span className="text-[13px] font-medium">Watchlist</span>
+            {renderMenu("watchlist")}
+          </div>
+          <div className="space-y-2 text-[12px] tabular-nums">
+            {[
+              { symbol: "MSFT", price: "428.15", pct: "+1.24%" },
+              { symbol: "NVDA", price: "142.80", pct: "+2.38%" },
+              { symbol: "VN30", price: "1,346.20", pct: "+0.61%" },
+              ...(isLarge
+                ? [
+                    { symbol: "AAPL", price: "234.10", pct: "+0.92%" },
+                    { symbol: "BTC", price: "92,410", pct: "+1.65%" },
+                  ]
+                : []),
+            ].map((s) => (
+              <div key={s.symbol} className="flex items-center justify-between">
+                <span className="font-semibold">{s.symbol}</span>
+                <div className="flex items-center gap-2.5">
+                  <span>{s.price}</span>
+                  <span style={{ color: isLightMode ? "#15803d" : "#4ade80" }}>{s.pct}</span>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      );
+
+    case "sports":
+      return (
+        <div
+          key="sports"
+          data-widget-size={size}
+          className={`${cardSurfaceClass} h-full ${isSmall ? "p-3.5" : "p-4"} flex flex-col justify-between`}
+        >
+          <div className="flex items-center justify-between mb-1.5">
+            <span className="text-[13px] font-medium">Sports</span>
+            {renderMenu("sports")}
+          </div>
+          <div className="space-y-2 text-[12px]">
+            {SPORTS_FEED.map((ev) => (
+              <div
+                key={ev.title}
+                className="py-1 border-b last:border-b-0 border-black/[0.06] dark:border-white/[0.08]"
+              >
+                <div
+                  className="text-[10.5px] font-semibold"
+                  style={{ color: ev.badge.startsWith("Live") ? "#e11d48" : undefined }}
+                >
+                  {ev.badge}
+                </div>
+                <div className="font-medium truncate">{ev.title}</div>
+              </div>
+            ))}
+          </div>
+        </div>
+      );
+
+    case "events":
+      return (
+        <div
+          key="events"
+          data-widget-size={size}
+          className={`${cardSurfaceClass} h-full ${isSmall ? "p-3.5" : "p-4"} flex flex-col justify-between`}
+        >
+          <div className="flex items-center justify-between mb-1.5">
+            <span className="text-[13px] font-medium">Events Near You</span>
+            {renderMenu("events")}
+          </div>
+          <div className="space-y-1.5 text-[12px]">
+            <div className="font-semibold">ASIAD 2026 Broadcast Special</div>
+            <p className="text-[11.5px] line-clamp-3" style={mutedTextStyle}>
+              Live coverage across VTV & HTV sports channels.
+            </p>
+            {!isPreview && (
+              <button
+                type="button"
+                onClick={() => {
+                  onLaunchRoute("/live-tv");
+                  onClose();
+                }}
+                className="text-[12px] font-medium hover:underline cursor-pointer border-none bg-transparent"
+                style={linkTextStyle}
+              >
+                Watch live coverage
+              </button>
+            )}
+          </div>
+        </div>
+      );
+
+    case "todays-moment":
+      return (
+        <div
+          key="todays-moment"
+          data-widget-size={size}
+          className={`${cardSurfaceClass} h-full ${isSmall ? "p-3.5" : "p-4"} flex flex-col justify-between`}
+        >
+          <div className="flex items-center justify-between mb-1.5">
+            <span className="text-[13px] font-medium">Today&apos;s Moment</span>
+            {renderMenu("todays-moment")}
+          </div>
+          <p className={`${isLarge ? "text-[16px]" : "text-[12.5px]"} leading-relaxed italic`}>
+            &ldquo;Simplicity is about subtracting the obvious and adding the meaningful.&rdquo;
+          </p>
+          <span className="text-[11px] mt-1.5" style={mutedTextStyle}>
+            Build 27001 · Sodium Design Note
+          </span>
+        </div>
+      );
+
+    case "clock": {
+      const mode = prefs.clockMode === "digital" ? "digital" : "analog";
+      const year = clockNow.getFullYear();
+      const month = clockNow.getMonth();
+      const todayDate = clockNow.getDate();
+      const firstDayOffset = new Date(year, month, 1).getDay();
+      const daysInMonth = new Date(year, month + 1, 0).getDate();
+      const calendarDays = Array.from({ length: firstDayOffset + daysInMonth }, (_, idx) =>
+        idx < firstDayOffset ? null : idx - firstDayOffset + 1,
+      );
+
+      return (
+        <div
+          key="clock"
+          data-widget-size={size}
+          className={`${cardSurfaceClass} h-full ${isSmall ? "p-3.5" : "p-4"} flex flex-col justify-between`}
+        >
+          <div className="flex items-center justify-between gap-1.5 mb-1.5">
+            <div className="flex items-center gap-1.5 min-w-0">
+              <Clock className="w-4 h-4 fluent-3d-icon shrink-0" style={{ color: "#0078d4" }} />
+              <span className="text-[12.5px] font-medium truncate">
+                {isSmall ? "Clock" : "Calendar and Clock"}
+              </span>
+            </div>
+            <div className="flex items-center gap-1 shrink-0">
+              <div className="flex items-center p-0.5 rounded-[6px] bg-black/[0.06] dark:bg-white/[0.08]">
+                {(["analog", "digital"] as const).map((opt) => {
+                  const active = mode === opt;
+                  return (
+                    <button
+                      key={opt}
+                      type="button"
+                      onClick={() => updatePrefs((p) => ({ ...p, clockMode: opt }))}
+                      className={`px-1.5 py-0.5 rounded-[4px] text-[10px] font-medium transition-colors cursor-pointer border-none whitespace-nowrap ${
+                        active
+                          ? "bg-white dark:bg-white/[0.16] shadow-xs font-semibold"
+                          : "bg-transparent opacity-70 hover:opacity-100"
+                      }`}
+                    >
+                      {opt === "analog" ? "Analog" : "Digital"}
+                    </button>
+                  );
+                })}
+              </div>
+              {renderMenu("clock")}
+            </div>
+          </div>
+
+          {isLarge ? (
+            <div className="flex-1 flex flex-col justify-between gap-3 pt-1">
+              <ClockWidgetFace mode={mode} now={clockNow} isLightMode={isLightMode} />
+              <div className="pt-3 border-t border-black/[0.06] dark:border-white/[0.08]">
+                <div className="grid grid-cols-7 gap-1 text-center text-[10px] font-semibold mb-1.5 opacity-60">
+                  {["S", "M", "T", "W", "T", "F", "S"].map((d, idx) => (
+                    <span key={`${d}-${idx}`}>{d}</span>
+                  ))}
+                </div>
+                <div className="grid grid-cols-7 gap-1 text-center text-[11px] tabular-nums">
+                  {calendarDays.map((day, idx) =>
+                    day === null ? (
+                      <span key={`empty-${idx}`} />
+                    ) : (
+                      <span
+                        key={day}
+                        className={`h-6 flex items-center justify-center rounded-full ${
+                          day === todayDate ? "bg-[#0078d4] text-white font-semibold" : "opacity-85"
+                        }`}
+                      >
+                        {day}
+                      </span>
+                    ),
+                  )}
+                </div>
+              </div>
+            </div>
+          ) : (
+            <ClockWidgetFace
+              mode={mode}
+              now={clockNow}
+              isLightMode={isLightMode}
+              compact={isSmall}
+            />
+          )}
+        </div>
+      );
+    }
+
+    default:
+      return null;
+  }
+};
+
+export const WidgetPreviewCard: React.FC<WidgetPreviewCardProps> = ({
+  widgetId,
+  size,
+  prefs: externalPrefs,
+}) => {
+  const { settings } = useSettings();
+  const isLightMode = settings.theme === "light";
+  const [localPrefs, setLocalPrefs] = useState<WidgetsPreferences>(() => loadWidgetsPrefs());
+  const effectivePrefs = externalPrefs ?? localPrefs;
+  const { data: liveCityWeather } = useCityWeather(effectivePrefs.selectedCityId);
+  const [clockNow, setClockNow] = useState(() => new Date());
+  const [tipIndex, setTipIndex] = useState(0);
+  const [gamesPage, setGamesPage] = useState<0 | 1>(0);
+  const [quizExpanded, setQuizExpanded] = useState(false);
+  const [quizChoice, setQuizChoice] = useState<number | null>(null);
+  const [countdownEventIdx, setCountdownEventIdx] = useState(0);
+  const [timerSeconds, setTimerSeconds] = useState(300);
+  const [timerRunning, setTimerRunning] = useState(false);
+  const [focusSeconds, setFocusSeconds] = useState(1500);
+  const [focusRunning, setFocusRunning] = useState(false);
+  const [showFullForecast, setShowFullForecast] = useState(false);
+  const [showExpandedMarkets, setShowExpandedMarkets] = useState(false);
+  const [isCityPickerOpen, setIsCityPickerOpen] = useState(false);
+  const [photoIdx, setPhotoIdx] = useState(0);
+
+  useEffect(() => {
+    const id = window.setInterval(() => setClockNow(new Date()), 1000);
+    return () => window.clearInterval(id);
+  }, []);
+
+  const activeWeather = useMemo(() => {
+    const selected =
+      CITY_WEATHER_DATA.find((city) => city.id === effectivePrefs.selectedCityId) ||
+      CITY_WEATHER_DATA.find((city) => city.id === "hanoi")!;
+    return liveCityWeather ? { ...selected, ...liveCityWeather } : selected;
+  }, [effectivePrefs.selectedCityId, liveCityWeather]);
+
+  return (
+    <div className="w-full h-full select-none text-[#111827] dark:text-white">
+      {renderWidgetCardSurface({
+        id: widgetId,
+        size,
+        prefs: effectivePrefs,
+        updatePrefs: (updater) => {
+          setLocalPrefs((prev) => {
+            const next = updater(prev);
+            saveWidgetsPrefs(next);
+            return next;
+          });
+        },
+        activeWeather,
+        galleryPhotos: [],
+        photoIdx,
+        setPhotoIdx,
+        clockNow,
+        isLightMode,
+        isPreview: true,
+        isCityPickerOpen,
+        setIsCityPickerOpen,
+        showFullForecast,
+        setShowFullForecast,
+        showExpandedMarkets,
+        setShowExpandedMarkets,
+        tipIndex,
+        setTipIndex,
+        gamesPage,
+        setGamesPage,
+        quizExpanded,
+        setQuizExpanded,
+        quizChoice,
+        setQuizChoice,
+        countdownEventIdx,
+        setCountdownEventIdx,
+        timerSeconds,
+        timerRunning,
+        setTimerSeconds,
+        setTimerRunning,
+        focusSeconds,
+        focusRunning,
+        setFocusSeconds,
+        setFocusRunning,
+        onLaunchRoute: () => {},
+        onClose: () => {},
+        renderMenu: () => (
+          <span className="w-7 h-7 rounded-[6px] flex items-center justify-center opacity-70 pointer-events-none shrink-0">
+            <MoreHorizontal className="w-4 h-4" />
+          </span>
+        ),
+      })}
+    </div>
+  );
+};
 
 interface WindowsWidgetsBoardProps {
   isOpen: boolean;
@@ -989,8 +2203,6 @@ export const WindowsWidgetsBoard: React.FC<WindowsWidgetsBoardProps> = ({
   isOpen,
   onClose,
   onLaunchRoute,
-  channels,
-  onSelectChannel,
   taskbarBottomGap = 0,
   isTaskbarFloating = false,
 }) => {
@@ -1006,15 +2218,10 @@ export const WindowsWidgetsBoard: React.FC<WindowsWidgetsBoardProps> = ({
 
   const [prefs, setPrefs] = useState<WidgetsPreferences>(() => loadWidgetsPrefs());
   const { data: liveCityWeather } = useCityWeather(prefs.selectedCityId);
-  const [activeNav, setActiveNav] = useState<"widgets" | "discover" | "settings">("widgets");
-  const [discoverSubTab, setDiscoverSubTab] = useState<"discover" | "watch" | "play">("discover");
-
-  // Add Widget Modal state (Screenshot 3)
-  const [isAddModalOpen, setIsAddModalOpen] = useState(false);
-  const [selectedCatalogId, setSelectedCatalogId] = useState<WidgetId>("countdown");
 
   // Interactive widget states
   const [openMenuWidget, setOpenMenuWidget] = useState<WidgetId | null>(null);
+  const [isResizeMenuOpen, setIsResizeMenuOpen] = useState(false);
   const [isCityPickerOpen, setIsCityPickerOpen] = useState(false);
   const [showFullForecast, setShowFullForecast] = useState(false);
   const [showExpandedMarkets, setShowExpandedMarkets] = useState(false);
@@ -1028,28 +2235,14 @@ export const WindowsWidgetsBoard: React.FC<WindowsWidgetsBoardProps> = ({
   const [focusSeconds, setFocusSeconds] = useState(1500);
   const [focusRunning, setFocusRunning] = useState(false);
 
-  // Discover state
-  const [heroSlideIdx, setHeroSlideIdx] = useState(0);
-  const [isRefreshingFeed, setIsRefreshingFeed] = useState(false);
-  const [likedArticles, setLikedArticles] = useState<Record<string, boolean>>({});
-  const [sportsLeague, setSportsLeague] = useState<"PGA" | "Premier League" | "V-League">("PGA");
-  const [isSportsDropdownOpen, setIsSportsDropdownOpen] = useState(false);
-  const [extraArticlesShown, setExtraArticlesShown] = useState(false);
-
-  // Settings accordion state (Screenshot 4)
-  const [aboutExpanded, setAboutExpanded] = useState(true);
-  const [notificationsExpanded, setNotificationsExpanded] = useState(false);
-
   // Gallery photos for Photos widget
   const [galleryPhotos, setGalleryPhotos] = useState<GalleryMediaItem[]>([]);
   const [photoIdx, setPhotoIdx] = useState(0);
   const [draggingWidgetId, setDraggingWidgetId] = useState<WidgetId | null>(null);
   const [dragOverWidgetId, setDragOverWidgetId] = useState<WidgetId | null>(null);
-  const [showBoardSplash, setShowBoardSplash] = useState(true);
   const [clockNow, setClockNow] = useState(() => new Date());
 
   const boardRef = useRef<HTMLDivElement>(null);
-  const navRailRef = useRef<HTMLElement>(null);
 
   const updatePrefs = (updater: (prev: WidgetsPreferences) => WidgetsPreferences) => {
     setPrefs((prev) => {
@@ -1059,7 +2252,7 @@ export const WindowsWidgetsBoard: React.FC<WindowsWidgetsBoardProps> = ({
     });
   };
 
-  // Sync prefs if updated from Desktop Clock widget
+  // Sync prefs if updated from Add widgets window or Desktop Clock widget
   useEffect(() => {
     const onPrefsChanged = (e: Event) => {
       const detail = (e as CustomEvent).detail;
@@ -1070,15 +2263,7 @@ export const WindowsWidgetsBoard: React.FC<WindowsWidgetsBoardProps> = ({
     return () => window.removeEventListener("sparkle:widgets-prefs-changed", onPrefsChanged);
   }, []);
 
-  // 3-second WinUI loading ring splash before Widgets dashboard loads
-  useLayoutEffect(() => {
-    if (!isOpen) return;
-    setShowBoardSplash(true);
-    const timer = window.setTimeout(() => setShowBoardSplash(false), 3000);
-    return () => window.clearTimeout(timer);
-  }, [isOpen]);
-
-  // Live 1-second clock tick while board is open
+  // Live 1-second clock tick while pane is open
   useEffect(() => {
     if (!isOpen) return;
     setClockNow(new Date());
@@ -1086,14 +2271,7 @@ export const WindowsWidgetsBoard: React.FC<WindowsWidgetsBoardProps> = ({
     return () => window.clearInterval(id);
   }, [isOpen]);
 
-  // Keep Discover nav disabled cleanly if toggled off in Settings
-  useEffect(() => {
-    if (!prefs.discoverEnabled && activeNav === "discover") {
-      setActiveNav("widgets");
-    }
-  }, [prefs.discoverEnabled, activeNav]);
-
-  // Load real photos from Gallery IndexedDB when board opens
+  // Load real photos from Gallery IndexedDB when pane opens
   useEffect(() => {
     if (!isOpen) return;
     galleryDB
@@ -1147,19 +2325,14 @@ export const WindowsWidgetsBoard: React.FC<WindowsWidgetsBoardProps> = ({
         return;
       }
       if (boardRef.current && !boardRef.current.contains(target)) {
-        if (isAddModalOpen) {
-          setIsAddModalOpen(false);
-        } else {
-          onClose();
-        }
+        onClose();
       }
     };
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
-        if (isAddModalOpen) {
-          setIsAddModalOpen(false);
-        } else if (openMenuWidget) {
+        if (openMenuWidget) {
           setOpenMenuWidget(null);
+          setIsResizeMenuOpen(false);
         } else {
           onClose();
         }
@@ -1171,7 +2344,7 @@ export const WindowsWidgetsBoard: React.FC<WindowsWidgetsBoardProps> = ({
       document.removeEventListener("mousedown", handleMouseDown);
       window.removeEventListener("keydown", handleKeyDown);
     };
-  }, [isOpen, isAddModalOpen, openMenuWidget, onClose, isMobileMode]);
+  }, [isOpen, openMenuWidget, onClose, isMobileMode]);
 
   const activeWeather = useMemo(() => {
     const selected =
@@ -1180,148 +2353,14 @@ export const WindowsWidgetsBoard: React.FC<WindowsWidgetsBoardProps> = ({
     return liveCityWeather ? { ...selected, ...liveCityWeather } : selected;
   }, [prefs.selectedCityId, liveCityWeather]);
 
-  const greetingText = useMemo(() => {
-    const h = new Date().getHours();
-    if (h < 12) return "Good morning";
-    if (h < 18) return "Good afternoon";
-    return "Good evening";
-  }, [isOpen]);
-
-  const formattedDate = useMemo(() => {
-    return new Date().toLocaleDateString("en-US", { month: "long", day: "numeric" });
-  }, []);
-
-  const tipsList = [
-    {
-      title: "Use clipboard history",
-      body: "Select Sodium key + V to view your clipboard history and paste from it.",
-    },
-    {
-      title: "Quick Direct Command",
-      body: "Press Ctrl + Shift + R or click the terminal icon in the tray to run /vivetool or theme commands.",
-    },
-    {
-      title: "Pin windows & layouts",
-      body: "Drag Dockbar icons to reorder them, or right-click the desktop to switch wallpapers and themes.",
-    },
-  ];
-
-  const countdownMilestones = [
-    { label: "First day of school", days: 1365, color: "#f59e0b" },
-    { label: "Off work", days: 3, color: "#0ea5e9" },
-    { label: "Lunch", days: 1, color: "#10b981" },
-    { label: "Leave for vacation", days: 42, color: "#22c55e" },
-    { label: "Volunteer event", days: 19, color: "#ef4444" },
-  ];
-
-  const heroStories = useMemo(() => {
-    const newsStories = NEWS_DATA.slice(0, 4).map((n, idx) => ({
-      id: n.id,
-      slug: n.slug,
-      source: "Sodium News",
-      time: `${idx + 2}h`,
-      title: n.title.replace(/^#\s*/, ""),
-      image: n.coverImage || "/banners/thoi_su_19h_hd.webp",
-      likes: 423 + idx * 38,
-      comments: 45 + idx * 12,
-    }));
-    return newsStories;
-  }, []);
-
-  const secondaryStories = useMemo(() => {
-    const rest = NEWS_DATA.slice(1, extraArticlesShown ? 7 : 5).map((n, idx) => ({
-      id: n.id,
-      slug: n.slug,
-      source: n.category || "Sodium Feed",
-      time: `${idx + 3}d`,
-      title: n.title.replace(/^#\s*/, ""),
-      image: n.coverImage || "/banners/vietnam_today.jpg",
-    }));
-    return rest;
-  }, [extraArticlesShown]);
-
-  const sportsFeed = useMemo(() => {
-    if (sportsLeague === "Premier League") {
-      return [
-        {
-          badge: "Live · 68'",
-          title: "Arsenal 2 - 1 Chelsea",
-          sub: "Emirates Stadium, London",
-          stat: "MD 12",
-        },
-        {
-          badge: "Nov 18 · Final",
-          title: "Liverpool 3 - 0 Aston Villa",
-          sub: "Anfield",
-          stat: "FT",
-        },
-        {
-          badge: "Nov 17 · Final",
-          title: "Man City 2 - 2 Tottenham",
-          sub: "Etihad Stadium",
-          stat: "FT",
-        },
-        {
-          badge: "Nov 16 · Final",
-          title: "Newcastle 1 - 0 Man Utd",
-          sub: "St James' Park",
-          stat: "FT",
-        },
-      ];
-    }
-    if (sportsLeague === "V-League") {
-      return [
-        {
-          badge: "Live · 74'",
-          title: "Hà Nội FC 2 - 1 Thể Công Viettel",
-          sub: "Sân Hàng Đẫy, Hà Nội",
-          stat: "V8",
-        },
-        {
-          badge: "Nov 18 · Final",
-          title: "Thép Xanh Nam Định 3 - 1 CAHN",
-          sub: "Sân Thiên Trường",
-          stat: "FT",
-        },
-        { badge: "Nov 17 · Final", title: "Bình Dương 1 - 1 HAGL", sub: "Sân Gò Đậu", stat: "FT" },
-        {
-          badge: "Nov 15 · Final",
-          title: "Hải Phòng 2 - 0 Thanh Hóa",
-          sub: "Sân Lạch Tray",
-          stat: "FT",
-        },
-      ];
-    }
-    return [
-      { badge: "Live · R1", title: "The RSM Classic", sub: "Sea Island, GA, USA", stat: "Live" },
-      {
-        badge: "Nov 12 - 17 · Final",
-        title: "Austin Championship presented...",
-        sub: "Winner: C. Ramey",
-        stat: "-20",
-      },
-      {
-        badge: "Nov 5 - 9 · Final",
-        title: "World Wide Technology Champio...",
-        sub: "Winner: B. Brown",
-        stat: "-23",
-      },
-      {
-        badge: "Oct 29 - Nov 2 · Final",
-        title: "VidantaWorld Mexico Open",
-        sub: "Winner: A. Novak",
-        stat: "-25",
-      },
-    ];
-  }, [sportsLeague]);
-
   const removeWidget = (id: WidgetId) => {
     updatePrefs((p) => ({
       ...p,
       enabledWidgets: p.enabledWidgets.filter((w) => w !== id),
     }));
     setOpenMenuWidget(null);
-    showAppToast("Widget removed from board", "info");
+    setIsResizeMenuOpen(false);
+    showAppToast("Widget unpinned", "info");
   };
 
   const pinWidgetToTop = (id: WidgetId) => {
@@ -1330,17 +2369,20 @@ export const WindowsWidgetsBoard: React.FC<WindowsWidgetsBoardProps> = ({
       enabledWidgets: [id, ...p.enabledWidgets.filter((w) => w !== id)],
     }));
     setOpenMenuWidget(null);
-    showAppToast("Pinned to top of Widgets", "success");
+    setIsResizeMenuOpen(false);
+    showAppToast("Moved widget to top", "success");
   };
 
-  const addWidget = (id: WidgetId) => {
-    updatePrefs((p) => {
-      if (p.enabledWidgets.includes(id)) return p;
-      return { ...p, enabledWidgets: [...p.enabledWidgets, id] };
-    });
-    const entry = WIDGET_CATALOG.find((c) => c.id === id);
-    showAppToast(`Added ${entry?.title || id} widget`, "success");
-    setIsAddModalOpen(false);
+  const resizeWidget = (id: WidgetId, nextSize: WidgetSize) => {
+    updatePrefs((p) => ({
+      ...p,
+      widgetSizes: {
+        ...(p.widgetSizes || {}),
+        [id]: nextSize,
+      },
+    }));
+    setOpenMenuWidget(null);
+    setIsResizeMenuOpen(false);
   };
 
   const pinWidgetOutToDesktop = (id: WidgetId) => {
@@ -1358,6 +2400,7 @@ export const WindowsWidgetsBoard: React.FC<WindowsWidgetsBoardProps> = ({
       typeof window !== "undefined" ? window.innerHeight - 64 : 720,
     );
     setOpenMenuWidget(null);
+    setIsResizeMenuOpen(false);
     showAppToast(`Pinned ${entry?.title || id} widget to Desktop`, { appName: "Widgets" });
   };
 
@@ -1374,37 +2417,18 @@ export const WindowsWidgetsBoard: React.FC<WindowsWidgetsBoardProps> = ({
     });
   };
 
-  const formatTimer = (secs: number) => {
-    const m = Math.floor(secs / 60)
-      .toString()
-      .padStart(2, "0");
-    const s = (secs % 60).toString().padStart(2, "0");
-    return `${m}:${s}`;
+  const openAddWidgetsWindow = () => {
+    setOpenMenuWidget(null);
+    setIsResizeMenuOpen(false);
+    onClose();
+    onLaunchRoute("/add-widgets");
   };
 
   const cardSurfaceClass =
-    "rounded-[10px] border border-black/[0.06] dark:border-white/[0.08] bg-white/60 dark:bg-white/[0.06] transition-colors";
+    "rounded-[18px] border border-white/55 dark:border-white/[0.14] bg-white/80 dark:bg-[#1e222b]/80 backdrop-blur-2xl shadow-[0_12px_32px_rgba(0,0,0,0.18),0_2px_8px_rgba(0,0,0,0.08)] dark:shadow-[0_14px_36px_rgba(0,0,0,0.45)] transition-all";
 
-  const linkTextStyle: React.CSSProperties = {
-    color: isLightMode ? "#0067c0" : "#4cc2ff",
-  };
-
-  const mutedTextStyle: React.CSSProperties = {
-    color: isLightMode ? "rgba(17, 24, 39, 0.65)" : "rgba(255, 255, 255, 0.68)",
-  };
-
-  const shouldAnimateModal =
-    !settings.reduceAllMotion && settings.animateControls !== false && settings.animateModals;
-
-  const renderWidgetMenu = (id: WidgetId, isPreview = false) => {
-    if (isPreview) {
-      return (
-        <span className="w-7 h-7 rounded-[6px] flex items-center justify-center opacity-70 pointer-events-none shrink-0">
-          <MoreHorizontal className="w-4 h-4" />
-        </span>
-      );
-    }
-
+  const renderWidgetMenu = (id: WidgetId) => {
+    const currentSize = getWidgetSize(prefs, id);
     return (
       <div className="relative shrink-0" onMouseDown={(e) => e.stopPropagation()}>
         <button
@@ -1412,6 +2436,7 @@ export const WindowsWidgetsBoard: React.FC<WindowsWidgetsBoardProps> = ({
           aria-label="Widget options"
           onClick={(e) => {
             e.stopPropagation();
+            setIsResizeMenuOpen(false);
             setOpenMenuWidget((prev) => (prev === id ? null : id));
           }}
           className="w-7 h-7 rounded-[6px] flex items-center justify-center hover:bg-black/[0.06] dark:hover:bg-white/[0.09] transition-colors cursor-pointer border-none bg-transparent"
@@ -1421,7 +2446,7 @@ export const WindowsWidgetsBoard: React.FC<WindowsWidgetsBoardProps> = ({
         <AnimatePresence>
           {openMenuWidget === id && (
             <div
-              className="fluent-context-menu-wrapper absolute right-0 top-8 z-40 pointer-events-auto"
+              className="fluent-context-menu-wrapper absolute right-0 top-8 z-50 pointer-events-auto"
               onMouseDown={(e) => e.stopPropagation()}
             >
               <motion.div
@@ -1434,7 +2459,7 @@ export const WindowsWidgetsBoard: React.FC<WindowsWidgetsBoardProps> = ({
                   : contextMenuMotionProps)}
                 role="menu"
                 style={flyoutPanelStyle}
-                className={`w-[176px] ${flyoutPanelClassName} fluent-context-menu shadow-none text-[#111827] dark:text-white`}
+                className={`w-[196px] ${flyoutPanelClassName} fluent-context-menu shadow-none text-[#111827] dark:text-white`}
               >
                 <button
                   type="button"
@@ -1442,7 +2467,7 @@ export const WindowsWidgetsBoard: React.FC<WindowsWidgetsBoardProps> = ({
                   onClick={() => pinWidgetToTop(id)}
                   className="w-full h-8 px-2.5 rounded-[5px] flex items-center gap-2.5 text-[12px] hover:bg-black/[0.06] dark:hover:bg-white/[0.08] cursor-pointer text-left border-none bg-transparent"
                 >
-                  <ArrowUpToLine className="w-[18px] h-[18px] shrink-0 text-[#111827] dark:text-white" />
+                  <ArrowUpToLine className="w-[17px] h-[17px] shrink-0 text-[#111827] dark:text-white" />
                   <span>Move to top</span>
                 </button>
                 <button
@@ -1451,19 +2476,68 @@ export const WindowsWidgetsBoard: React.FC<WindowsWidgetsBoardProps> = ({
                   onClick={() => pinWidgetOutToDesktop(id)}
                   className="w-full h-8 px-2.5 rounded-[5px] flex items-center gap-2.5 text-[12px] hover:bg-black/[0.06] dark:hover:bg-white/[0.08] cursor-pointer text-left border-none bg-transparent"
                 >
-                  <Pin className="w-[18px] h-[18px] shrink-0 text-[#111827] dark:text-white" />
+                  <Pin className="w-[17px] h-[17px] shrink-0 text-[#111827] dark:text-white" />
                   <span>Pin to desktop</span>
                 </button>
                 <button
                   type="button"
                   role="menuitem"
+                  aria-haspopup="menu"
+                  aria-expanded={isResizeMenuOpen}
+                  onClick={() => setIsResizeMenuOpen((prev) => !prev)}
+                  className="w-full h-8 px-2.5 rounded-[5px] flex items-center justify-between gap-2 text-[12px] hover:bg-black/[0.06] dark:hover:bg-white/[0.08] cursor-pointer text-left border-none bg-transparent"
+                >
+                  <span className="flex items-center gap-2.5">
+                    <Maximize2 className="w-[17px] h-[17px] shrink-0 text-[#111827] dark:text-white" />
+                    <span>Resize</span>
+                  </span>
+                  {isResizeMenuOpen ? (
+                    <ChevronDown className="w-3.5 h-3.5 opacity-65 shrink-0" />
+                  ) : (
+                    <ChevronRight className="w-3.5 h-3.5 opacity-65 shrink-0" />
+                  )}
+                </button>
+                {isResizeMenuOpen && (
+                  <div
+                    role="menu"
+                    aria-label="Widget sizes"
+                    className="my-1 pl-2 pr-0.5 py-1 rounded-[6px] bg-black/[0.035] dark:bg-white/[0.05] space-y-0.5"
+                  >
+                    {WIDGET_SIZE_OPTIONS.map((opt) => {
+                      const active = currentSize === opt.id;
+                      return (
+                        <button
+                          key={opt.id}
+                          type="button"
+                          role="menuitemradio"
+                          aria-checked={active}
+                          onClick={() => resizeWidget(id, opt.id)}
+                          className={`w-full h-7 px-2 rounded-[5px] flex items-center justify-between text-[11.5px] cursor-pointer text-left border-none ${
+                            active
+                              ? "bg-black/[0.07] dark:bg-white/[0.12] font-semibold"
+                              : "bg-transparent hover:bg-black/[0.05] dark:hover:bg-white/[0.08]"
+                          }`}
+                        >
+                          <span>{opt.label}</span>
+                          {active && (
+                            <Check className="w-3.5 h-3.5 shrink-0 text-[#0067c0] dark:text-[#4cc2ff]" />
+                          )}
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+                <button
+                  type="button"
+                  role="menuitem"
                   onClick={() => {
                     setOpenMenuWidget(null);
+                    setIsResizeMenuOpen(false);
                     showAppToast("Widget refreshed", "info");
                   }}
                   className="w-full h-8 px-2.5 rounded-[5px] flex items-center gap-2.5 text-[12px] hover:bg-black/[0.06] dark:hover:bg-white/[0.08] cursor-pointer text-left border-none bg-transparent"
                 >
-                  <RotateCw className="w-[18px] h-[18px] shrink-0 text-[#111827] dark:text-white" />
+                  <RotateCw className="w-[17px] h-[17px] shrink-0 text-[#111827] dark:text-white" />
                   <span>Refresh</span>
                 </button>
                 <div className="h-[1px] my-1 bg-black/10 dark:bg-white/10" />
@@ -1474,8 +2548,8 @@ export const WindowsWidgetsBoard: React.FC<WindowsWidgetsBoardProps> = ({
                   className="w-full h-8 px-2.5 rounded-[5px] flex items-center gap-2.5 text-[12px] hover:bg-rose-500/10 cursor-pointer text-left border-none bg-transparent"
                   style={{ color: isLightMode ? "#c42b1c" : "#ff99a4" }}
                 >
-                  <Trash2 className="w-[18px] h-[18px] shrink-0" />
-                  <span>Remove widget</span>
+                  <Trash2 className="w-[17px] h-[17px] shrink-0" />
+                  <span>Unpin widget</span>
                 </button>
               </motion.div>
             </div>
@@ -1483,953 +2557,6 @@ export const WindowsWidgetsBoard: React.FC<WindowsWidgetsBoardProps> = ({
         </AnimatePresence>
       </div>
     );
-  };
-
-  const renderWidgetCard = (id: WidgetId, isPreview = false) => {
-    switch (id) {
-      case "weather":
-        return (
-          <div
-            key="weather"
-            className={`${cardSurfaceClass} h-full p-4 flex flex-col justify-between ${isPreview ? "" : "md:row-span-2"}`}
-          >
-            <div>
-              {/* City Header */}
-              <div className="flex items-center justify-between gap-2 mb-3 relative">
-                <button
-                  type="button"
-                  onClick={() => !isPreview && setIsCityPickerOpen((v) => !v)}
-                  className="flex items-center gap-1.5 text-[13px] font-medium hover:bg-black/[0.05] dark:hover:bg-white/[0.08] px-2 py-1 -ml-2 rounded-[6px] transition-colors cursor-pointer border-none bg-transparent"
-                >
-                  <span className="w-4 h-4 rounded-full bg-amber-400/20 flex items-center justify-center">
-                    <MapPin className="w-3 h-3" style={{ color: "#f59e0b" }} />
-                  </span>
-                  <span>{activeWeather.city}</span>
-                  <ChevronDown className="w-3.5 h-3.5 opacity-60" />
-                </button>
-                {renderWidgetMenu("weather", isPreview)}
-
-                <AnimatePresence>
-                  {isCityPickerOpen && (
-                    <motion.div
-                      initial={{ opacity: 0, y: -4 }}
-                      animate={{ opacity: 1, y: 0 }}
-                      exit={{ opacity: 0, y: -4 }}
-                      className="absolute left-0 top-8 w-[190px] rounded-[8px] border border-black/10 dark:border-white/12 bg-white/95 dark:bg-[#25282e]/95 backdrop-blur-2xl p-1 shadow-xl z-40"
-                    >
-                      {CITY_WEATHER_DATA.map((c) => (
-                        <button
-                          key={c.id}
-                          type="button"
-                          onClick={() => {
-                            updatePrefs((p) => ({ ...p, selectedCityId: c.id }));
-                            setIsCityPickerOpen(false);
-                          }}
-                          className="w-full h-8 px-2.5 rounded-[5px] flex items-center justify-between text-[12px] hover:bg-black/[0.06] dark:hover:bg-white/[0.08] cursor-pointer border-none bg-transparent"
-                        >
-                          <span>{c.city}</span>
-                          <span className="tabular-nums font-medium">{c.temp}°C</span>
-                        </button>
-                      ))}
-                    </motion.div>
-                  )}
-                </AnimatePresence>
-              </div>
-
-              {/* Current Temp + Summary */}
-              <div className="flex items-center gap-3.5 mb-5">
-                <FluentWeatherIcon type={activeWeather.condition} className="w-12 h-12" />
-                <div className="flex items-start leading-none">
-                  <span className="text-[36px] font-light tabular-nums tracking-tight">
-                    {activeWeather.temp}
-                  </span>
-                  <span className="text-[13px] font-medium mt-1 ml-0.5">°C</span>
-                </div>
-                <p className="text-[12px] leading-snug flex-1" style={mutedTextStyle}>
-                  {activeWeather.summary}
-                </p>
-              </div>
-
-              {/* Hourly Strip */}
-              <div className="grid grid-cols-5 gap-1 text-center py-2.5 border-y border-black/[0.05] dark:border-white/[0.06]">
-                {activeWeather.hourly.map((h) => (
-                  <div key={h.time} className="flex flex-col items-center gap-1.5">
-                    <span className="text-[11px]" style={mutedTextStyle}>
-                      {h.time}
-                    </span>
-                    <span className="text-[13px] font-semibold tabular-nums">{h.temp}°</span>
-                    <span
-                      className="inline-flex items-center gap-0.5 text-[11px] tabular-nums"
-                      style={mutedTextStyle}
-                    >
-                      <Droplets
-                        className="w-2.5 h-2.5 fluent-3d-icon"
-                        style={{ color: "#0284c7" }}
-                      />
-                      {h.rain}%
-                    </span>
-                  </div>
-                ))}
-              </div>
-
-              {/* 5-day Strip */}
-              <div className="grid grid-cols-5 gap-1 text-center pt-3 pb-2">
-                {activeWeather.daily.map((d) => (
-                  <div key={d.day} className="flex flex-col items-center gap-1.5">
-                    <span className="text-[11.5px] font-medium">{d.day}</span>
-                    <FluentWeatherIcon type={d.icon} className="w-7 h-7" />
-                    <div className="flex flex-col leading-tight tabular-nums">
-                      <span className="text-[12px] font-semibold">{d.high}°</span>
-                      <span className="text-[11px]" style={mutedTextStyle}>
-                        {d.low}°
-                      </span>
-                    </div>
-                    <span
-                      className="inline-flex items-center gap-0.5 text-[10.5px] tabular-nums"
-                      style={mutedTextStyle}
-                    >
-                      <Droplets
-                        className="w-2.5 h-2.5 fluent-3d-icon"
-                        style={{ color: "#0284c7" }}
-                      />
-                      {d.rain}%
-                    </span>
-                  </div>
-                ))}
-              </div>
-
-              {/* Expandable Extra Forecast Details */}
-              <AnimatePresence>
-                {showFullForecast && (
-                  <motion.div
-                    initial={{ height: 0, opacity: 0 }}
-                    animate={{ height: "auto", opacity: 1 }}
-                    exit={{ height: 0, opacity: 0 }}
-                    className="overflow-hidden"
-                  >
-                    <div className="mt-2 p-2.5 rounded-[8px] bg-black/[0.04] dark:bg-white/[0.05] text-[11.5px] space-y-1.5">
-                      <div className="flex items-center justify-between">
-                        <span className="flex items-center gap-1.5" style={mutedTextStyle}>
-                          <Wind className="w-3.5 h-3.5" /> Wind
-                        </span>
-                        <span className="font-medium tabular-nums">{activeWeather.wind}</span>
-                      </div>
-                      <div className="flex items-center justify-between">
-                        <span className="flex items-center gap-1.5" style={mutedTextStyle}>
-                          <Droplets className="w-3.5 h-3.5" /> Humidity
-                        </span>
-                        <span className="font-medium tabular-nums">{activeWeather.humidity}%</span>
-                      </div>
-                      <div className="flex items-center justify-between">
-                        <span className="flex items-center gap-1.5" style={mutedTextStyle}>
-                          <Sun className="w-3.5 h-3.5" /> Air quality
-                        </span>
-                        <span className="font-medium">{activeWeather.aqi}</span>
-                      </div>
-                    </div>
-                  </motion.div>
-                )}
-              </AnimatePresence>
-            </div>
-
-            <button
-              type="button"
-              onClick={() => setShowFullForecast((v) => !v)}
-              className="mt-2 pt-2 text-[12px] font-medium hover:underline cursor-pointer border-none bg-transparent text-center w-full"
-              style={linkTextStyle}
-            >
-              {showFullForecast ? "Hide full forecast" : "See full forecast"}
-            </button>
-          </div>
-        );
-
-      case "photos": {
-        const currentPhoto = galleryPhotos[photoIdx % Math.max(1, galleryPhotos.length)];
-        const imgSrc =
-          currentPhoto?.thumbnailUrl ||
-          currentPhoto?.url ||
-          "/__l5e/assets-v1/2c108608-55cb-41a9-a59b-78aae9df8baa/04-Pink_Orange_LM-4K_2ba4977f.png";
-        return (
-          <div
-            key="photos"
-            className={`${cardSurfaceClass} overflow-hidden relative min-h-[240px] flex flex-col justify-between group`}
-          >
-            <img
-              src={imgSrc}
-              alt={currentPhoto?.title || "Gallery photo highlight"}
-              referrerPolicy="no-referrer"
-              className="absolute inset-0 w-full h-full object-cover"
-            />
-            <div className="absolute inset-0 bg-gradient-to-b from-black/50 via-black/20 to-black/70 pointer-events-none" />
-            <div className="relative z-10 p-3.5 flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <Fluent3DGalleryIcon className="w-4.5 h-4.5" />
-                <span className="text-[12.5px] font-medium" style={{ color: "#ffffff" }}>
-                  Photos
-                </span>
-              </div>
-              <div className="flex items-center gap-1">
-                {galleryPhotos.length > 1 && (
-                  <button
-                    type="button"
-                    onClick={() => setPhotoIdx((i) => (i + 1) % galleryPhotos.length)}
-                    className="h-6 px-2 rounded-[5px] bg-white/15 hover:bg-white/25 text-[11px] cursor-pointer border-none"
-                    style={{ color: "#ffffff" }}
-                  >
-                    Next
-                  </button>
-                )}
-                {renderWidgetMenu("photos", isPreview)}
-              </div>
-            </div>
-            <button
-              type="button"
-              onClick={() => {
-                onLaunchRoute("/photos");
-                onClose();
-              }}
-              className="relative z-10 p-4 text-center cursor-pointer border-none bg-transparent w-full"
-            >
-              <p className="text-[13px] font-medium leading-snug" style={{ color: "#ffffff" }}>
-                {currentPhoto
-                  ? currentPhoto.title
-                  : "Open Photos to browse your saved photos and memories."}
-              </p>
-              <span
-                className="inline-block mt-1.5 text-[11.5px] underline"
-                style={{ color: "#93c5fd" }}
-              >
-                Open Gallery
-              </span>
-            </button>
-          </div>
-        );
-      }
-
-      case "markets":
-        return (
-          <div key="markets" className={`${cardSurfaceClass} p-4 flex flex-col justify-between`}>
-            <div>
-              <div className="flex items-center justify-between mb-3">
-                <div className="flex items-center gap-2">
-                  <svg className="w-4 h-4 fluent-3d-icon" viewBox="0 0 20 20" fill="none">
-                    <path
-                      d="M3 14L8 9L11.5 12L17 6"
-                      stroke="#16A34A"
-                      strokeWidth="2.2"
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                    />
-                    <path
-                      d="M13 6H17V10"
-                      stroke="#16A34A"
-                      strokeWidth="2.2"
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                    />
-                  </svg>
-                  <span className="text-[13px] font-medium">Markets</span>
-                </div>
-                {renderWidgetMenu("markets", isPreview)}
-              </div>
-
-              <div className="grid grid-cols-3 gap-2">
-                {[
-                  { name: "S&P 500", change: "+0.07%", price: "7,329.04", up: true },
-                  { name: "DOW", change: "-1.11%", price: "50,198.17", up: false },
-                  { name: "NASDAQ", change: "-0.18%", price: "24,385.99", up: false },
-                ].map((m) => (
-                  <div key={m.name} className="space-y-0.5">
-                    <div className="text-[12px] font-semibold truncate">{m.name}</div>
-                    <div
-                      className="text-[12px] font-semibold tabular-nums"
-                      style={{
-                        color: m.up
-                          ? isLightMode
-                            ? "#15803d"
-                            : "#4ade80"
-                          : isLightMode
-                            ? "#c42b1c"
-                            : "#fb7185",
-                      }}
-                    >
-                      {m.change}
-                    </div>
-                    <div className="text-[12px] font-medium tabular-nums">{m.price}</div>
-                  </div>
-                ))}
-              </div>
-
-              <AnimatePresence>
-                {showExpandedMarkets && (
-                  <motion.div
-                    initial={{ height: 0, opacity: 0 }}
-                    animate={{ height: "auto", opacity: 1 }}
-                    exit={{ height: 0, opacity: 0 }}
-                    className="overflow-hidden"
-                  >
-                    <div className="mt-3 pt-2.5 border-t border-black/[0.06] dark:border-white/[0.08] space-y-1.5 text-[12px]">
-                      {[
-                        { name: "VN-INDEX", change: "+0.84%", price: "1,284.50", up: true },
-                        { name: "GOLD", change: "+0.42%", price: "2,695.10", up: true },
-                        { name: "BTC/USD", change: "+1.65%", price: "92,410.00", up: true },
-                      ].map((row) => (
-                        <div
-                          key={row.name}
-                          className="flex items-center justify-between tabular-nums"
-                        >
-                          <span className="font-medium">{row.name}</span>
-                          <div className="flex items-center gap-3">
-                            <span style={{ color: isLightMode ? "#15803d" : "#4ade80" }}>
-                              {row.change}
-                            </span>
-                            <span className="font-semibold">{row.price}</span>
-                          </div>
-                        </div>
-                      ))}
-                    </div>
-                  </motion.div>
-                )}
-              </AnimatePresence>
-            </div>
-
-            <button
-              type="button"
-              onClick={() => setShowExpandedMarkets((v) => !v)}
-              className="mt-3 text-[12px] font-medium hover:underline cursor-pointer border-none bg-transparent text-center w-full"
-              style={linkTextStyle}
-            >
-              {showExpandedMarkets ? "Show less" : "See more in Markets"}
-            </button>
-          </div>
-        );
-
-      case "tips": {
-        const currentTip = tipsList[tipIndex % tipsList.length];
-        return (
-          <div key="tips" className={`${cardSurfaceClass} p-4 flex flex-col justify-between`}>
-            <div>
-              <div className="flex items-center justify-between mb-3">
-                <div className="flex items-center gap-2">
-                  <svg className="w-4 h-4 fluent-3d-icon" viewBox="0 0 20 20" fill="none">
-                    <path
-                      d="M10 2.5a5 5 0 0 0-3.2 8.85c.56.47.95 1.12 1.07 1.85h4.26c.12-.73.51-1.38 1.07-1.85A5 5 0 0 0 10 2.5Z"
-                      fill="#FBBF24"
-                    />
-                    <rect x="7.8" y="14.5" width="4.4" height="2.5" rx="1" fill="#94A3B8" />
-                  </svg>
-                  <span className="text-[13px] font-medium">Tips</span>
-                </div>
-                {renderWidgetMenu("tips", isPreview)}
-              </div>
-
-              <div className="flex items-start gap-3.5">
-                <div className="w-11 h-12 rounded-[6px] bg-[#0ea5e9] flex flex-col items-center justify-start pt-1 shrink-0 shadow-xs">
-                  <div className="w-5 h-2 rounded-t-[2px] bg-[#fde047] -mt-2 border border-amber-500/40" />
-                  <div className="w-6 h-1 rounded-full bg-white/75 mt-2.5" />
-                  <div className="w-5 h-1 rounded-full bg-white/55 mt-1" />
-                </div>
-                <div className="min-w-0 flex-1">
-                  <h4 className="text-[13px] font-semibold leading-snug">{currentTip.title}</h4>
-                  <p className="text-[12px] mt-1 leading-relaxed" style={mutedTextStyle}>
-                    {currentTip.body}
-                  </p>
-                </div>
-              </div>
-            </div>
-
-            <button
-              type="button"
-              onClick={() => setTipIndex((i) => (i + 1) % tipsList.length)}
-              className="mt-3 text-[12px] font-medium hover:underline cursor-pointer border-none bg-transparent text-center w-full"
-              style={linkTextStyle}
-            >
-              More productivity tips
-            </button>
-          </div>
-        );
-      }
-
-      case "games": {
-        const pageZeroTiles = [
-          {
-            label: "Craftmine",
-            bg: "linear-gradient(135deg,#22c55e,#15803d)",
-            route: "/craftmine",
-            icon: <Fluent3DCraftmineIcon className="w-9 h-9" />,
-          },
-          {
-            label: "Ink Canvas",
-            bg: "linear-gradient(135deg,#06b6d4,#2563eb)",
-            route: "/draws",
-            icon: <Fluent3DDrawsIcon className="w-9 h-9" />,
-          },
-          {
-            label: "Photopea",
-            bg: "linear-gradient(135deg,#10b981,#0f766e)",
-            route: "/photopea",
-            icon: <Fluent3DPhotopeaIcon className="w-9 h-9" />,
-          },
-          {
-            label: "HTML Writer",
-            bg: "linear-gradient(135deg,#6366f1,#4338ca)",
-            route: "/html-writer",
-            icon: <Fluent3DHtmlWriterIcon className="w-9 h-9" />,
-          },
-          {
-            label: "Screenbox",
-            bg: "linear-gradient(135deg,#f97316,#dc2626)",
-            route: "/screenbox",
-            icon: <Fluent3DScreenbugIcon className="w-9 h-9" />,
-          },
-          {
-            label: "Camera",
-            bg: "linear-gradient(135deg,#3b82f6,#1d4ed8)",
-            route: "/camera",
-            icon: <Fluent3DCameraIcon className="w-9 h-9" />,
-          },
-          {
-            label: "Watch TV",
-            bg: "linear-gradient(135deg,#ec4899,#be185d)",
-            route: "/live-tv",
-            icon: <Fluent3DWatchPreviewIcon className="w-9 h-9" />,
-          },
-          {
-            label: "Notes",
-            bg: "linear-gradient(135deg,#0ea5e9,#0369a1)",
-            route: "/notes",
-            icon: <Fluent3DNotesIcon className="w-9 h-9" />,
-          },
-          {
-            label: "Photos",
-            bg: "linear-gradient(135deg,#8b5cf6,#6d28d9)",
-            route: "/photos",
-            icon: <Fluent3DGalleryIcon className="w-9 h-9" />,
-          },
-        ];
-        const pageOneTiles = [
-          {
-            label: "News Feed",
-            bg: "linear-gradient(135deg,#14b8a6,#0d9488)",
-            route: "/news",
-            icon: <Tv className="w-7 h-7 fluent-3d-icon" style={{ color: "#fff" }} />,
-          },
-          {
-            label: "Channels",
-            bg: "linear-gradient(135deg,#f59e0b,#d97706)",
-            route: "/channels",
-            icon: <Sparkles className="w-7 h-7 fluent-3d-icon" style={{ color: "#fff" }} />,
-          },
-          {
-            label: "WinUI 3",
-            bg: "linear-gradient(135deg,#3b82f6,#1e40af)",
-            route: "/winui-3",
-            icon: (
-              <SlidersHorizontal className="w-7 h-7 fluent-3d-icon" style={{ color: "#fff" }} />
-            ),
-          },
-          ...pageZeroTiles.slice(0, 6),
-        ];
-        const tiles = gamesPage === 0 ? pageZeroTiles : pageOneTiles;
-
-        return (
-          <div key="games" className={`${cardSurfaceClass} p-4 flex flex-col justify-between`}>
-            <div>
-              <div className="flex items-center justify-between mb-3">
-                <div className="flex items-center gap-2">
-                  <svg className="w-4 h-4 fluent-3d-icon" viewBox="0 0 20 20" fill="none">
-                    <rect x="3" y="4" width="6" height="12" rx="1.5" fill="#3B82F6" />
-                    <rect x="11" y="4" width="6" height="12" rx="1.5" fill="#EC4899" />
-                  </svg>
-                  <span className="text-[13px] font-medium">Games</span>
-                </div>
-                {renderWidgetMenu("games", isPreview)}
-              </div>
-
-              <div className="grid grid-cols-3 gap-2">
-                {tiles.map((t) => (
-                  <button
-                    key={t.label}
-                    type="button"
-                    onClick={() => {
-                      onLaunchRoute(t.route);
-                      onClose();
-                    }}
-                    title={t.label}
-                    style={{ background: t.bg }}
-                    className="aspect-square rounded-[8px] flex flex-col items-center justify-center gap-1 p-1.5 hover:scale-[1.03] active:scale-[0.97] transition-transform cursor-pointer border border-black/10 dark:border-white/10 shadow-xs overflow-hidden"
-                  >
-                    {t.icon}
-                    <span
-                      className="text-[10px] font-medium truncate w-full text-center"
-                      style={{ color: "#ffffff" }}
-                    >
-                      {t.label}
-                    </span>
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            <div className="mt-3 flex items-center justify-between">
-              <div className="flex items-center gap-1.5">
-                {[0, 1].map((p) => (
-                  <button
-                    key={p}
-                    type="button"
-                    aria-label={`Games page ${p + 1}`}
-                    onClick={() => setGamesPage(p as 0 | 1)}
-                    className={`w-1.5 h-1.5 rounded-full cursor-pointer border-none transition-colors ${
-                      gamesPage === p
-                        ? "bg-[#0078d4] dark:bg-[#4cc2ff]"
-                        : "bg-black/25 dark:bg-white/25"
-                    }`}
-                  />
-                ))}
-              </div>
-              <button
-                type="button"
-                onClick={() => {
-                  onLaunchRoute("/craftmine");
-                  onClose();
-                }}
-                className="text-[12px] font-medium hover:underline cursor-pointer border-none bg-transparent"
-                style={linkTextStyle}
-              >
-                Explore more games
-              </button>
-            </div>
-          </div>
-        );
-      }
-
-      case "phone-link":
-        return (
-          <div key="phone-link" className={`${cardSurfaceClass} p-4 flex flex-col justify-between`}>
-            <div className="flex items-center justify-between mb-3">
-              <div className="flex items-center gap-2">
-                <svg className="w-4 h-4 fluent-3d-icon" viewBox="0 0 20 20" fill="none">
-                  <rect x="5" y="2" width="10" height="16" rx="2" fill="#0284C7" />
-                  <rect x="6.5" y="4" width="7" height="10.5" rx="1" fill="#BAE6FD" />
-                </svg>
-                <span className="text-[13px] font-medium">Phone Link</span>
-              </div>
-              {renderWidgetMenu("phone-link", isPreview)}
-            </div>
-            <div>
-              <h4 className="text-[13px] font-semibold">Use your mobile device from your PC</h4>
-              <div className="mt-2.5 space-y-1.5 text-[12px]" style={mutedTextStyle}>
-                <div className="flex items-center gap-2">
-                  <span>📞</span>
-                  <span>Make and take calls</span>
-                </div>
-                <div className="flex items-center gap-2">
-                  <span>💬</span>
-                  <span>Sync notifications & messages</span>
-                </div>
-              </div>
-            </div>
-            <button
-              type="button"
-              onClick={() => {
-                onLaunchRoute("/project-odion");
-                onClose();
-              }}
-              className="mt-3 text-[12px] font-medium hover:underline cursor-pointer border-none bg-transparent text-left"
-              style={linkTextStyle}
-            >
-              Manage device link
-            </button>
-          </div>
-        );
-
-      case "daily-wonder":
-        return (
-          <div
-            key="daily-wonder"
-            className={`${cardSurfaceClass} p-4 flex flex-col justify-between`}
-          >
-            <div>
-              <div className="flex items-center justify-between mb-3">
-                <div className="flex items-center gap-2">
-                  <div className="w-4 h-4 rounded-[4px] bg-[#6366f1] flex items-center justify-center">
-                    <Play
-                      className="w-2.5 h-2.5 fluent-3d-icon"
-                      style={{ color: "#fff", fill: "#fff" }}
-                    />
-                  </div>
-                  <span className="text-[13px] font-medium">Daily Wonder</span>
-                </div>
-                {renderWidgetMenu("daily-wonder", isPreview)}
-              </div>
-
-              <button
-                type="button"
-                onClick={() => {
-                  onLaunchRoute("/live-tv");
-                  onClose();
-                }}
-                className="flex items-center gap-3 text-left cursor-pointer border-none bg-transparent w-full group"
-              >
-                <img
-                  src="/banners/vietnam_today.jpg"
-                  alt="Daily Wonder stream"
-                  referrerPolicy="no-referrer"
-                  className="w-[96px] h-[64px] rounded-[6px] object-cover shrink-0 border border-black/10 dark:border-white/10"
-                />
-                <div className="min-w-0 flex-1">
-                  <div className="text-[11px] font-medium" style={mutedTextStyle}>
-                    Sodium Live TV
-                  </div>
-                  <div className="text-[12.5px] font-semibold leading-snug line-clamp-2 group-hover:underline">
-                    Vietnam&apos;s scenic broadcasts and live cultural programming
-                  </div>
-                </div>
-              </button>
-            </div>
-
-            <button
-              type="button"
-              onClick={() => {
-                onLaunchRoute("/live-tv");
-                onClose();
-              }}
-              className="mt-3 text-[12px] font-medium hover:underline cursor-pointer border-none bg-transparent text-center w-full"
-              style={linkTextStyle}
-            >
-              Watch more videos like this
-            </button>
-          </div>
-        );
-
-      case "daily-discovery":
-        return (
-          <div
-            key="daily-discovery"
-            className={`${cardSurfaceClass} p-4 flex flex-col justify-between`}
-          >
-            <div>
-              <div className="flex items-center justify-between mb-3">
-                <div className="flex items-center gap-2">
-                  <div
-                    className="w-4 h-4 rounded-[4px] bg-[#0ea5e9] flex items-center justify-center text-[10px] font-bold"
-                    style={{ color: "#fff" }}
-                  >
-                    ?
-                  </div>
-                  <span className="text-[13px] font-medium">Daily Discovery</span>
-                </div>
-                {renderWidgetMenu("daily-discovery", isPreview)}
-              </div>
-
-              <div className="flex items-center gap-3">
-                <img
-                  src="/banners/chao_buoi_sang_vtv1_2026.webp"
-                  alt="Quiz thumbnail"
-                  referrerPolicy="no-referrer"
-                  className="w-[84px] h-[58px] rounded-[6px] object-cover shrink-0 border border-black/10 dark:border-white/10"
-                />
-                <p className="text-[12.5px] font-semibold leading-snug">
-                  Which Vietnamese national channel broadcasts Thời sự 19h daily?
-                </p>
-              </div>
-
-              <AnimatePresence>
-                {quizExpanded && (
-                  <motion.div
-                    initial={{ height: 0, opacity: 0 }}
-                    animate={{ height: "auto", opacity: 1 }}
-                    exit={{ height: 0, opacity: 0 }}
-                    className="overflow-hidden mt-2.5 grid grid-cols-3 gap-1.5"
-                  >
-                    {["VTV1", "VTV3", "HTV7"].map((opt, idx) => {
-                      const picked = quizChoice === idx;
-                      const isCorrect = idx === 0;
-                      return (
-                        <button
-                          key={opt}
-                          type="button"
-                          onClick={() => setQuizChoice(idx)}
-                          className={`h-7 rounded-[5px] text-[11.5px] font-medium border cursor-pointer transition-colors ${
-                            picked
-                              ? isCorrect
-                                ? "bg-emerald-500/20 border-emerald-500"
-                                : "bg-rose-500/20 border-rose-500"
-                              : "bg-black/[0.04] dark:bg-white/[0.06] border-black/10 dark:border-white/10 hover:bg-black/[0.08]"
-                          }`}
-                        >
-                          {opt}
-                        </button>
-                      );
-                    })}
-                  </motion.div>
-                )}
-              </AnimatePresence>
-            </div>
-
-            <button
-              type="button"
-              onClick={() => setQuizExpanded((v) => !v)}
-              className="mt-3 text-[12px] font-medium hover:underline cursor-pointer border-none bg-transparent text-center w-full"
-              style={linkTextStyle}
-            >
-              {quizExpanded ? "Hide quiz" : "Take the quiz"}
-            </button>
-          </div>
-        );
-
-      case "countdown": {
-        const activeMilestone = countdownMilestones[countdownEventIdx % countdownMilestones.length];
-        return (
-          <div key="countdown" className={`${cardSurfaceClass} p-4 flex flex-col justify-between`}>
-            <div className="flex items-center justify-between mb-2">
-              <div className="flex items-center gap-2">
-                <Calendar className="w-4 h-4 fluent-3d-icon" style={{ color: "#0078d4" }} />
-                <span className="text-[13px] font-medium">Countdown</span>
-              </div>
-              {renderWidgetMenu("countdown", isPreview)}
-            </div>
-
-            <div className="flex flex-col items-center py-1">
-              <CountdownRing daysLeft={activeMilestone.days} size={136} />
-              <div className="mt-2.5 flex flex-wrap justify-center gap-1.5">
-                {countdownMilestones.map((m, idx) => (
-                  <button
-                    key={m.label}
-                    type="button"
-                    onClick={() => setCountdownEventIdx(idx)}
-                    className={`px-2 py-0.5 rounded-full text-[10.5px] border transition-colors cursor-pointer flex items-center gap-1 ${
-                      countdownEventIdx === idx
-                        ? "bg-black/[0.08] dark:bg-white/[0.14] border-black/20 dark:border-white/25 font-semibold"
-                        : "bg-black/[0.03] dark:bg-white/[0.05] border-black/[0.06] dark:border-white/[0.08]"
-                    }`}
-                  >
-                    <span
-                      className="w-1.5 h-1.5 rounded-full"
-                      style={{ backgroundColor: m.color }}
-                    />
-                    <span>{m.label}</span>
-                  </button>
-                ))}
-              </div>
-            </div>
-          </div>
-        );
-      }
-
-      case "timer":
-        return (
-          <div key="timer" className={`${cardSurfaceClass} p-4 flex flex-col justify-between`}>
-            <div className="flex items-center justify-between mb-2">
-              <span className="text-[13px] font-medium">Timer</span>
-              {renderWidgetMenu("timer", isPreview)}
-            </div>
-            <div className="text-center py-2">
-              <div className="text-[34px] font-light tabular-nums tracking-tight">
-                {formatTimer(timerSeconds)}
-              </div>
-              <div className="mt-2.5 flex items-center justify-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => setTimerRunning((r) => !r)}
-                  className="fluent-btn-primary h-7 px-3 rounded-[6px] bg-[#0078d4] text-[12px] font-medium flex items-center gap-1 cursor-pointer border-none"
-                  style={{ color: "#ffffff" }}
-                >
-                  {timerRunning ? <Pause className="w-3 h-3" /> : <Play className="w-3 h-3" />}
-                  <span>{timerRunning ? "Pause" : "Start"}</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setTimerRunning(false);
-                    setTimerSeconds(300);
-                  }}
-                  className="h-7 px-2.5 rounded-[6px] bg-black/[0.06] dark:bg-white/[0.08] text-[12px] flex items-center gap-1 cursor-pointer border-none"
-                >
-                  <RotateCcw className="w-3 h-3" />
-                  <span>5m</span>
-                </button>
-              </div>
-            </div>
-          </div>
-        );
-
-      case "focus-session":
-        return (
-          <div
-            key="focus-session"
-            className={`${cardSurfaceClass} p-4 flex flex-col justify-between`}
-          >
-            <div className="flex items-center justify-between mb-2">
-              <span className="text-[13px] font-medium">Focus session</span>
-              {renderWidgetMenu("focus-session", isPreview)}
-            </div>
-            <div className="text-center py-2">
-              <div className="text-[32px] font-light tabular-nums">{formatTimer(focusSeconds)}</div>
-              <div className="text-[11.5px] mt-0.5" style={mutedTextStyle}>
-                Deep work · 25 min block
-              </div>
-              <div className="mt-2.5 flex items-center justify-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => setFocusRunning((r) => !r)}
-                  className="fluent-btn-primary h-7 px-3 rounded-[6px] bg-[#0078d4] text-[12px] font-medium cursor-pointer border-none"
-                  style={{ color: "#ffffff" }}
-                >
-                  {focusRunning ? "Pause focus" : "Start focus"}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setFocusRunning(false);
-                    setFocusSeconds(1500);
-                  }}
-                  className="h-7 px-2.5 rounded-[6px] bg-black/[0.06] dark:bg-white/[0.08] text-[12px] cursor-pointer border-none"
-                >
-                  Reset
-                </button>
-              </div>
-            </div>
-          </div>
-        );
-
-      case "watchlist":
-        return (
-          <div key="watchlist" className={`${cardSurfaceClass} p-4 flex flex-col justify-between`}>
-            <div className="flex items-center justify-between mb-2">
-              <span className="text-[13px] font-medium">Watchlist</span>
-              {renderWidgetMenu("watchlist", isPreview)}
-            </div>
-            <div className="space-y-2 text-[12px] tabular-nums">
-              {[
-                { symbol: "MSFT", price: "428.15", pct: "+1.24%", up: true },
-                { symbol: "NVDA", price: "142.80", pct: "+2.38%", up: true },
-                { symbol: "VN30", price: "1,346.20", pct: "+0.61%", up: true },
-              ].map((s) => (
-                <div key={s.symbol} className="flex items-center justify-between">
-                  <span className="font-semibold">{s.symbol}</span>
-                  <div className="flex items-center gap-2.5">
-                    <span>{s.price}</span>
-                    <span style={{ color: isLightMode ? "#15803d" : "#4ade80" }}>{s.pct}</span>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
-        );
-
-      case "sports":
-        return (
-          <div key="sports" className={`${cardSurfaceClass} p-4 flex flex-col justify-between`}>
-            <div className="flex items-center justify-between mb-2">
-              <span className="text-[13px] font-medium">Sports · {sportsLeague}</span>
-              {renderWidgetMenu("sports", isPreview)}
-            </div>
-            <div className="space-y-2 text-[12px]">
-              {sportsFeed.slice(0, 2).map((ev) => (
-                <div
-                  key={ev.title}
-                  className="p-2 rounded-[6px] bg-black/[0.04] dark:bg-white/[0.05]"
-                >
-                  <div
-                    className="text-[10.5px] font-semibold"
-                    style={{ color: ev.badge.startsWith("Live") ? "#e11d48" : undefined }}
-                  >
-                    {ev.badge}
-                  </div>
-                  <div className="font-medium truncate">{ev.title}</div>
-                </div>
-              ))}
-            </div>
-          </div>
-        );
-
-      case "events":
-        return (
-          <div key="events" className={`${cardSurfaceClass} p-4 flex flex-col justify-between`}>
-            <div className="flex items-center justify-between mb-2">
-              <span className="text-[13px] font-medium">Events Near You</span>
-              {renderWidgetMenu("events", isPreview)}
-            </div>
-            <div className="space-y-1.5 text-[12px]">
-              <div className="font-semibold">ASIAD 2026 Broadcast Special</div>
-              <p className="text-[11.5px]" style={mutedTextStyle}>
-                Live coverage across VTV & HTV sports channels.
-              </p>
-              <button
-                type="button"
-                onClick={() => {
-                  onLaunchRoute("/live-tv");
-                  onClose();
-                }}
-                className="text-[12px] font-medium hover:underline cursor-pointer border-none bg-transparent"
-                style={linkTextStyle}
-              >
-                Watch live coverage
-              </button>
-            </div>
-          </div>
-        );
-
-      case "todays-moment":
-        return (
-          <div
-            key="todays-moment"
-            className={`${cardSurfaceClass} p-4 flex flex-col justify-between`}
-          >
-            <div className="flex items-center justify-between mb-2">
-              <span className="text-[13px] font-medium">Today&apos;s Moment</span>
-              {renderWidgetMenu("todays-moment", isPreview)}
-            </div>
-            <p className="text-[12.5px] leading-relaxed italic">
-              &ldquo;Simplicity is about subtracting the obvious and adding the meaningful.&rdquo;
-            </p>
-            <span className="text-[11px] mt-2" style={mutedTextStyle}>
-              Build 27001 · Sodium Design Note
-            </span>
-          </div>
-        );
-
-      case "clock": {
-        const mode = prefs.clockMode === "digital" ? "digital" : "analog";
-        return (
-          <div key="clock" className={`${cardSurfaceClass} p-4 flex flex-col justify-between`}>
-            <div className="flex items-center justify-between gap-2 mb-2">
-              <div className="flex items-center gap-1.5 min-w-0">
-                <Clock className="w-4 h-4 fluent-3d-icon shrink-0" style={{ color: "#0078d4" }} />
-                <span className="text-[13px] font-medium truncate">Calendar and Clock</span>
-              </div>
-              <div className="flex items-center gap-1.5 shrink-0">
-                <div className="flex items-center p-0.5 rounded-[6px] bg-black/[0.06] dark:bg-white/[0.08]">
-                  {(["analog", "digital"] as const).map((opt) => {
-                    const active = mode === opt;
-                    return (
-                      <button
-                        key={opt}
-                        type="button"
-                        onClick={() => updatePrefs((p) => ({ ...p, clockMode: opt }))}
-                        className={`px-2 py-0.5 rounded-[4px] text-[10.5px] font-medium transition-colors cursor-pointer border-none whitespace-nowrap ${
-                          active
-                            ? "bg-white dark:bg-white/[0.16] shadow-xs font-semibold"
-                            : "bg-transparent opacity-70 hover:opacity-100"
-                        }`}
-                      >
-                        {opt === "analog" ? "Analog" : "Digital"}
-                      </button>
-                    );
-                  })}
-                </div>
-                {renderWidgetMenu("clock", isPreview)}
-              </div>
-            </div>
-            <ClockWidgetFace mode={mode} now={clockNow} isLightMode={isLightMode} />
-          </div>
-        );
-      }
-
-      default:
-        return null;
-    }
   };
 
   return createPortal(
@@ -2440,9 +2567,9 @@ export const WindowsWidgetsBoard: React.FC<WindowsWidgetsBoardProps> = ({
           initial={
             settings.reduceAllMotion || settings.animateDockFlyouts === false
               ? false
-              : isReimaginedDockbar
-                ? { x: "104%", opacity: 0.4 }
-                : { x: "-104%", opacity: 0.4 }
+              : taskbarLocation === "right"
+                ? { x: "104%", opacity: 0 }
+                : { x: "-104%", opacity: 0 }
           }
           animate={{
             x: 0,
@@ -2451,965 +2578,231 @@ export const WindowsWidgetsBoard: React.FC<WindowsWidgetsBoardProps> = ({
             transition:
               settings.reduceAllMotion || settings.animateDockFlyouts === false
                 ? { duration: 0 }
-                : { duration: 0.32, ease: [0.16, 1, 0.3, 1] },
+                : { duration: 0.28, ease: [0.16, 1, 0.3, 1] },
           }}
           exit={
             settings.reduceAllMotion || settings.animateDockFlyouts === false
               ? undefined
-              : isReimaginedDockbar
+              : taskbarLocation === "right"
                 ? {
                     x: "104%",
-                    opacity: 0.4,
-                    transition: { duration: 0.22, ease: [0.4, 0, 1, 1] },
+                    opacity: 0,
+                    transition: { duration: 0.2, ease: [0.4, 0, 1, 1] },
                   }
                 : {
                     x: "-104%",
-                    opacity: 0.4,
-                    transition: { duration: 0.22, ease: [0.4, 0, 1, 1] },
+                    opacity: 0,
+                    transition: { duration: 0.2, ease: [0.4, 0, 1, 1] },
                   }
           }
           style={{
             position: "fixed",
             left: isMobileMode
               ? "10px"
-              : isReimaginedDockbar
+              : taskbarLocation === "right"
                 ? undefined
                 : taskbarLocation === "left"
-                  ? `${taskbarThickness + taskbarBottomGap + 10}px`
-                  : "12px",
-            right: isReimaginedDockbar ? "12px" : undefined,
+                  ? `${taskbarThickness + taskbarBottomGap + 12}px`
+                  : "14px",
+            right:
+              taskbarLocation === "right"
+                ? `${taskbarThickness + taskbarBottomGap + 12}px`
+                : undefined,
             bottom: isMobileMode
               ? `${MOBILE_TASKBAR_HEIGHT_PX + 8}px`
               : isReimaginedDockbar || taskbarLocation === "top"
                 ? undefined
                 : taskbarLocation === "bottom"
-                  ? `${taskbarThickness + taskbarBottomGap + 10}px`
-                  : "12px",
+                  ? `${taskbarThickness + taskbarBottomGap + 12}px`
+                  : "14px",
             top: isMobileMode
               ? `${MOBILE_TOP_BAR_HEIGHT_PX + 8}px`
               : isReimaginedDockbar
-                ? `${REIMAGINED_TOP_BAR_HEIGHT_PX + 8}px`
+                ? `${REIMAGINED_TOP_BAR_HEIGHT_PX + 10}px`
                 : taskbarLocation === "top"
-                  ? `${taskbarThickness + taskbarBottomGap + 10}px`
+                  ? `${taskbarThickness + taskbarBottomGap + 12}px`
                   : undefined,
             width: isMobileMode
               ? "calc(100vw - 20px)"
               : taskbarLocation === "left" || taskbarLocation === "right"
-                ? `min(840px, calc(100vw - ${taskbarThickness + taskbarBottomGap + 24}px))`
-                : "min(840px, calc(100vw - 24px))",
-            height: isMobileMode
+                ? `min(540px, calc(100vw - ${taskbarThickness + taskbarBottomGap + 28}px))`
+                : "min(540px, calc(100vw - 28px))",
+            maxHeight: isMobileMode
               ? `calc(100vh - ${MOBILE_TOP_BAR_HEIGHT_PX + MOBILE_TASKBAR_HEIGHT_PX + 16}px)`
               : isReimaginedDockbar
-                ? `min(680px, calc(100vh - ${REIMAGINED_TOP_BAR_HEIGHT_PX + taskbarThickness + taskbarBottomGap + 28}px))`
+                ? `calc(100vh - ${REIMAGINED_TOP_BAR_HEIGHT_PX + taskbarThickness + taskbarBottomGap + 24}px)`
                 : taskbarLocation === "left" || taskbarLocation === "right"
-                  ? "min(680px, calc(100vh - 24px))"
-                  : `min(680px, calc(100vh - ${taskbarThickness + taskbarBottomGap + 24}px))`,
+                  ? "calc(100vh - 28px)"
+                  : `calc(100vh - ${taskbarThickness + taskbarBottomGap + 28}px)`,
             zIndex: 8995,
+            backgroundColor: "transparent",
           }}
-          className="pointer-events-auto"
+          className="pointer-events-auto flex flex-col"
         >
+          {/* Floating macOS-style transparent Widgets Pane (pinned widgets only, max 2 small widgets per row) */}
           <div
             ref={boardRef}
             id="windows-widgets-board"
+            data-widgets-pane="macos"
             onMouseDown={() => {
-              if (openMenuWidget) setOpenMenuWidget(null);
+              if (openMenuWidget) {
+                setOpenMenuWidget(null);
+                setIsResizeMenuOpen(false);
+              }
             }}
-            className="windows-mica-frame relative w-full h-full rounded-[14px] border border-black/[0.08] dark:border-white/[0.11] shadow-[0_24px_64px_rgba(0,0,0,0.3)] flex overflow-hidden select-none text-[#111827] dark:text-white"
+            style={{ backgroundColor: "transparent" }}
+            className="relative w-full max-h-full overflow-y-auto overflow-x-hidden flex flex-col gap-3 select-none text-[#111827] dark:text-white pr-0.5 pb-1"
           >
-            {/* Left WinUI 3 Navigation Rail */}
-            <aside
-              ref={navRailRef}
-              aria-label="Widgets navigation"
-              className="relative w-[68px] shrink-0 border-r border-black/[0.06] dark:border-white/[0.07] bg-transparent flex flex-col items-center justify-between py-3 px-1.5"
-            >
-              <WidgetsMorphingVerticalIndicator
-                containerRef={navRailRef}
-                dependencyKey={`${activeNav}:${prefs.discoverEnabled}:${isOpen}:${showBoardSplash}`}
-                reduceMotion={settings.reduceAllMotion || settings.animateDockFlyouts === false}
-                isLightMode={isLightMode}
-              />
-
-              <div className="w-full space-y-1.5">
-                <button
-                  type="button"
-                  data-nav-active={activeNav === "widgets" ? "true" : undefined}
-                  onClick={() => setActiveNav("widgets")}
-                  className={`relative w-full py-2 rounded-[8px] flex flex-col items-center justify-center gap-1 transition-colors cursor-pointer border-none ${
-                    activeNav === "widgets"
-                      ? "bg-white/75 dark:bg-white/[0.10]"
-                      : "hover:bg-black/[0.05] dark:hover:bg-white/[0.06] bg-transparent"
-                  }`}
-                >
-                  <Apps className="w-5 h-5 shrink-0" />
-                  <span className="text-[10.5px] font-medium">Widgets</span>
-                </button>
-
-                {prefs.discoverEnabled && (
-                  <button
-                    type="button"
-                    data-nav-active={activeNav === "discover" ? "true" : undefined}
-                    onClick={() => setActiveNav("discover")}
-                    className={`relative w-full py-2 rounded-[8px] flex flex-col items-center justify-center gap-1 transition-colors cursor-pointer border-none ${
-                      activeNav === "discover"
-                        ? "bg-white/75 dark:bg-white/[0.10]"
-                        : "hover:bg-black/[0.05] dark:hover:bg-white/[0.06] bg-transparent"
-                    }`}
-                  >
-                    <DiscoverButterflyIcon className="w-5 h-5" />
-                    <span className="text-[10.5px] font-medium">Discover</span>
-                  </button>
-                )}
-              </div>
-
-              <button
-                type="button"
-                aria-label="Widget settings"
-                data-nav-active={activeNav === "settings" ? "true" : undefined}
-                onClick={() => setActiveNav("settings")}
-                className={`relative w-full py-2.5 rounded-[8px] flex items-center justify-center transition-colors cursor-pointer border-none ${
-                  activeNav === "settings"
-                    ? "bg-white/75 dark:bg-white/[0.10]"
-                    : "hover:bg-black/[0.05] dark:hover:bg-white/[0.06] bg-transparent"
+            {prefs.enabledWidgets.length === 0 ? (
+              <div
+                className={`${cardSurfaceClass} p-6 text-center space-y-3 max-w-[360px] ${
+                  taskbarLocation === "right" ? "ml-auto" : ""
                 }`}
               >
-                <SettingsIcon className="w-[18px] h-[18px]" />
-              </button>
-            </aside>
-
-            {/* Main Content Area */}
-            <div className="flex-1 min-w-0 flex flex-col h-full overflow-hidden bg-white/[0.52] dark:bg-white/[0.055] rounded-tl-[5px]">
-              {/* TAB 1: WIDGETS */}
-              {activeNav === "widgets" && (
-                <div className="flex-1 flex flex-col min-h-0">
-                  <div className="px-6 pt-4 pb-3 flex items-center justify-between shrink-0">
-                    <h2 className="text-[18px] font-semibold tracking-tight">Widgets</h2>
-                    <button
-                      type="button"
-                      id="btn-widgets-add"
-                      aria-label="Add widget"
-                      onClick={() => setIsAddModalOpen(true)}
-                      className="w-9 h-9 rounded-[8px] flex items-center justify-center hover:bg-black/[0.06] dark:hover:bg-white/[0.08] active:scale-95 transition-all cursor-pointer border-none bg-transparent"
-                    >
-                      <Plus className="w-5 h-5" />
-                    </button>
-                  </div>
-
-                  <div className="flex-1 overflow-y-auto px-6 pb-6">
-                    {prefs.enabledWidgets.length === 0 ? (
-                      <div className={`${cardSurfaceClass} p-8 text-center space-y-3`}>
-                        <p className="text-[14px] font-medium">
-                          No widgets pinned to your board yet.
-                        </p>
-                        <button
-                          type="button"
-                          onClick={() => setIsAddModalOpen(true)}
-                          className="fluent-btn-primary h-8 px-4 rounded-[6px] bg-[#0078d4] text-[13px] font-medium cursor-pointer border-none"
-                          style={{ color: "#ffffff" }}
-                        >
-                          + Add widget
-                        </button>
-                      </div>
-                    ) : (
-                      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5 items-stretch">
-                        {prefs.enabledWidgets.map((wId) => {
-                          const catTitle = WIDGET_CATALOG.find((c) => c.id === wId)?.title || wId;
-                          const isDragging = draggingWidgetId === wId;
-                          const isDragTarget = dragOverWidgetId === wId && draggingWidgetId !== wId;
-                          return (
-                            <div
-                              key={wId}
-                              draggable
-                              onDragStart={(e) => {
-                                e.dataTransfer.effectAllowed = "copyMove";
-                                e.dataTransfer.setData("text/plain", `widget:${wId}`);
-                                setSodiumDragData(
-                                  e,
-                                  { kind: "widget", widgetId: wId, title: catTitle },
-                                  { preserveTextPlain: true },
-                                );
-                                setDraggingWidgetId(wId);
-                                setDragOverWidgetId(null);
-                              }}
-                              onDragOver={(e) => {
-                                if (!draggingWidgetId || draggingWidgetId === wId) return;
-                                e.preventDefault();
-                                e.stopPropagation();
-                                e.dataTransfer.dropEffect = "move";
-                                if (dragOverWidgetId !== wId) {
-                                  setDragOverWidgetId(wId);
-                                }
-                              }}
-                              onDragLeave={(e) => {
-                                if (!e.currentTarget.contains(e.relatedTarget as Node)) {
-                                  setDragOverWidgetId((prev) => (prev === wId ? null : prev));
-                                }
-                              }}
-                              onDrop={(e) => {
-                                if (!draggingWidgetId) return;
-                                e.preventDefault();
-                                e.stopPropagation();
-                                reorderWidgets(draggingWidgetId, wId);
-                                setDraggingWidgetId(null);
-                                setDragOverWidgetId(null);
-                              }}
-                              onDragEnd={(e) => {
-                                if (
-                                  e.dataTransfer.dropEffect === "none" &&
-                                  boardRef.current &&
-                                  (e.clientX > 0 || e.clientY > 0)
-                                ) {
-                                  const rect = boardRef.current.getBoundingClientRect();
-                                  const outsideBoard =
-                                    e.clientX < rect.left ||
-                                    e.clientX > rect.right ||
-                                    e.clientY < rect.top ||
-                                    e.clientY > rect.bottom;
-                                  if (outsideBoard) {
-                                    pinWidgetOutToDesktop(wId, e.clientX - 150, e.clientY - 90);
-                                  }
-                                }
-                                setDraggingWidgetId(null);
-                                setDragOverWidgetId(null);
-                              }}
-                              className={`relative rounded-[10px] cursor-grab active:cursor-grabbing transition-all [&>*]:h-full ${
-                                wId === "weather" ? "md:row-span-2" : ""
-                              } ${isDragging ? "opacity-45 scale-[0.98]" : ""} ${
-                                isDragTarget
-                                  ? "ring-2 ring-[#0078d4] dark:ring-[#4cc2ff] ring-offset-1 ring-offset-transparent"
-                                  : ""
-                              }`}
-                            >
-                              {renderWidgetCard(wId)}
-                            </div>
+                <p className="text-[13.5px] font-medium">No pinned widgets yet.</p>
+                <button
+                  type="button"
+                  id="btn-widgets-add"
+                  onClick={openAddWidgetsWindow}
+                  className="fluent-btn-primary h-8 px-4 rounded-[8px] bg-[#0078d4] text-[12.5px] font-medium cursor-pointer border-none inline-flex items-center gap-1.5"
+                  style={{ color: "#ffffff" }}
+                >
+                  <Plus className="w-4 h-4" />
+                  <span>Add widgets</span>
+                </button>
+              </div>
+            ) : (
+              <>
+                <div
+                  data-testid="pinned-widgets-grid"
+                  className="grid grid-cols-2 sm:grid-cols-4 grid-flow-dense gap-3.5 auto-rows-[96px] items-stretch"
+                >
+                  {prefs.enabledWidgets.map((wId) => {
+                    const catTitle = WIDGET_CATALOG.find((c) => c.id === wId)?.title || wId;
+                    const isDragging = draggingWidgetId === wId;
+                    const isDragTarget = dragOverWidgetId === wId && draggingWidgetId !== wId;
+                    const widgetSize = getWidgetSize(prefs, wId);
+                    const isExpanded =
+                      (wId === "weather" && widgetSize === "wide" && showFullForecast) ||
+                      (wId === "markets" && widgetSize === "wide" && showExpandedMarkets);
+                    const spanClass = getWidgetSpanClass(widgetSize, isExpanded);
+                    const hasOpenPopup =
+                      openMenuWidget === wId || (wId === "weather" && isCityPickerOpen);
+                    return (
+                      <div
+                        key={wId}
+                        data-widget-id={wId}
+                        data-widget-size={widgetSize}
+                        draggable
+                        onDragStart={(e) => {
+                          e.dataTransfer.effectAllowed = "copyMove";
+                          e.dataTransfer.setData("text/plain", `widget:${wId}`);
+                          setSodiumDragData(
+                            e,
+                            { kind: "widget", widgetId: wId, title: catTitle },
+                            { preserveTextPlain: true },
                           );
+                          setDraggingWidgetId(wId);
+                          setDragOverWidgetId(null);
+                        }}
+                        onDragOver={(e) => {
+                          if (!draggingWidgetId || draggingWidgetId === wId) return;
+                          e.preventDefault();
+                          e.stopPropagation();
+                          e.dataTransfer.dropEffect = "move";
+                          if (dragOverWidgetId !== wId) {
+                            setDragOverWidgetId(wId);
+                          }
+                        }}
+                        onDragLeave={(e) => {
+                          if (!e.currentTarget.contains(e.relatedTarget as Node | null)) {
+                            setDragOverWidgetId((prev) => (prev === wId ? null : prev));
+                          }
+                        }}
+                        onDrop={(e) => {
+                          e.preventDefault();
+                          e.stopPropagation();
+                          const droppedRaw = e.dataTransfer.getData("text/plain");
+                          const sourceId =
+                            draggingWidgetId ||
+                            (droppedRaw.startsWith("widget:")
+                              ? (droppedRaw.replace("widget:", "") as WidgetId)
+                              : null);
+                          if (sourceId && sourceId !== wId) {
+                            reorderWidgets(sourceId, wId);
+                          }
+                          setDraggingWidgetId(null);
+                          setDragOverWidgetId(null);
+                        }}
+                        onDragEnd={() => {
+                          setDraggingWidgetId(null);
+                          setDragOverWidgetId(null);
+                        }}
+                        className={`${spanClass} relative h-full rounded-[18px] transition-all cursor-grab active:cursor-grabbing ${
+                          hasOpenPopup ? "z-30" : ""
+                        } ${isDragging ? "opacity-45 scale-[0.98]" : ""} ${
+                          isDragTarget
+                            ? "ring-2 ring-[#0078d4] dark:ring-[#4cc2ff] scale-[1.01]"
+                            : ""
+                        }`}
+                      >
+                        {renderWidgetCardSurface({
+                          id: wId,
+                          size: widgetSize,
+                          prefs,
+                          updatePrefs,
+                          activeWeather,
+                          galleryPhotos,
+                          photoIdx,
+                          setPhotoIdx,
+                          clockNow,
+                          isLightMode,
+                          isPreview: false,
+                          isCityPickerOpen,
+                          setIsCityPickerOpen,
+                          showFullForecast,
+                          setShowFullForecast,
+                          showExpandedMarkets,
+                          setShowExpandedMarkets,
+                          tipIndex,
+                          setTipIndex,
+                          gamesPage,
+                          setGamesPage,
+                          quizExpanded,
+                          setQuizExpanded,
+                          quizChoice,
+                          setQuizChoice,
+                          countdownEventIdx,
+                          setCountdownEventIdx,
+                          timerSeconds,
+                          timerRunning,
+                          setTimerSeconds,
+                          setTimerRunning,
+                          focusSeconds,
+                          focusRunning,
+                          setFocusSeconds,
+                          setFocusRunning,
+                          onLaunchRoute,
+                          onClose,
+                          renderMenu: renderWidgetMenu,
                         })}
                       </div>
-                    )}
-                  </div>
+                    );
+                  })}
                 </div>
-              )}
 
-              {/* TAB 2: DISCOVER */}
-              {activeNav === "discover" && (
-                <div className="flex-1 flex flex-col min-h-0">
-                  {/* Top Greeting Bar */}
-                  <div className="px-6 pt-4 pb-2 flex items-center justify-between gap-4 shrink-0">
-                    <h2 className="text-[18px] font-semibold tracking-tight">{greetingText}</h2>
-                    <div className="flex items-center gap-2">
-                      <button
-                        type="button"
-                        aria-label="Refresh feed"
-                        onClick={() => {
-                          setIsRefreshingFeed(true);
-                          setTimeout(() => {
-                            setIsRefreshingFeed(false);
-                            setHeroSlideIdx((i) => (i + 1) % heroStories.length);
-                          }, 450);
-                        }}
-                        className="w-8 h-8 rounded-[6px] flex items-center justify-center hover:bg-black/[0.06] dark:hover:bg-white/[0.08] cursor-pointer border-none bg-transparent"
-                      >
-                        <RotateCw className={`w-4 h-4 ${isRefreshingFeed ? "animate-spin" : ""}`} />
-                      </button>
-                      <button
-                        type="button"
-                        aria-label="Personalize feed"
-                        onClick={() => setActiveNav("settings")}
-                        className="w-8 h-8 rounded-[6px] flex items-center justify-center hover:bg-black/[0.06] dark:hover:bg-white/[0.08] cursor-pointer border-none bg-transparent"
-                      >
-                        <SlidersHorizontal className="w-4 h-4" />
-                      </button>
-                      <button
-                        type="button"
-                        aria-label="Account"
-                        onClick={() => {
-                          onLaunchRoute("/auth");
-                          onClose();
-                        }}
-                        className="w-8 h-8 rounded-full border border-black/15 dark:border-white/20 flex items-center justify-center hover:bg-black/[0.06] dark:hover:bg-white/[0.08] cursor-pointer bg-white/50 dark:bg-white/[0.06]"
-                      >
-                        <User className="w-4 h-4" />
-                      </button>
-                    </div>
-                  </div>
-
-                  {/* Date + Centered Sub-tabs */}
-                  <div className="px-6 pb-3 flex items-center justify-between shrink-0">
-                    <span className="text-[12.5px] font-semibold">{formattedDate}</span>
-                    <div className="flex items-center gap-6 mx-auto">
-                      {(
-                        [
-                          { id: "discover", label: "Discover" },
-                          { id: "watch", label: "Watch" },
-                          { id: "play", label: "Play" },
-                        ] as const
-                      ).map((tab) => {
-                        const active = discoverSubTab === tab.id;
-                        return (
-                          <button
-                            key={tab.id}
-                            type="button"
-                            onClick={() => setDiscoverSubTab(tab.id)}
-                            className={`relative pb-1.5 text-[13px] cursor-pointer border-none bg-transparent transition-colors ${
-                              active ? "font-semibold" : "font-normal opacity-75 hover:opacity-100"
-                            }`}
-                          >
-                            {tab.label}
-                            {active && (
-                              <span className="absolute left-1/2 -translate-x-1/2 bottom-0 w-4 h-[2.5px] rounded-full bg-[#0067c0] dark:bg-[#4cc2ff]" />
-                            )}
-                          </button>
-                        );
-                      })}
-                    </div>
-                    <span className="w-[70px] hidden sm:block" />
-                  </div>
-
-                  {/* Scrollable Discover Body (full width without Weather / PGA) */}
-                  <div className="flex-1 overflow-y-auto px-6 pb-6">
-                    <div>
-                      {discoverSubTab === "discover" && (
-                        <div className="space-y-3.5">
-                          {/* Featured Carousel Hero Card */}
-                          {heroStories.length > 0 && (
-                            <div className="relative h-[255px] rounded-[10px] overflow-hidden border border-black/10 dark:border-white/10 group">
-                              <img
-                                src={heroStories[heroSlideIdx % heroStories.length].image}
-                                alt={heroStories[heroSlideIdx % heroStories.length].title}
-                                referrerPolicy="no-referrer"
-                                className="w-full h-full object-cover"
-                              />
-                              <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/35 to-transparent" />
-
-                              <button
-                                type="button"
-                                aria-label="Previous story"
-                                onClick={() =>
-                                  setHeroSlideIdx(
-                                    (i) => (i - 1 + heroStories.length) % heroStories.length,
-                                  )
-                                }
-                                className="absolute left-2.5 top-1/2 -translate-y-1/2 w-7 h-9 rounded-[6px] bg-black/45 hover:bg-black/65 flex items-center justify-center cursor-pointer border-none"
-                                style={{ color: "#ffffff" }}
-                              >
-                                <ChevronLeft
-                                  className="w-4 h-4 fluent-3d-icon"
-                                  style={{ color: "#ffffff" }}
-                                />
-                              </button>
-                              <button
-                                type="button"
-                                aria-label="Next story"
-                                onClick={() => setHeroSlideIdx((i) => (i + 1) % heroStories.length)}
-                                className="absolute right-2.5 top-1/2 -translate-y-1/2 w-7 h-9 rounded-[6px] bg-black/45 hover:bg-black/65 flex items-center justify-center cursor-pointer border-none"
-                                style={{ color: "#ffffff" }}
-                              >
-                                <ChevronRight
-                                  className="w-4 h-4 fluent-3d-icon"
-                                  style={{ color: "#ffffff" }}
-                                />
-                              </button>
-
-                              <div className="absolute inset-x-0 bottom-0 p-4 space-y-2">
-                                <div
-                                  className="text-[11.5px] font-medium"
-                                  style={{ color: "#e2e8f0" }}
-                                >
-                                  {heroStories[heroSlideIdx % heroStories.length].source} ·{" "}
-                                  {heroStories[heroSlideIdx % heroStories.length].time}
-                                </div>
-                                <button
-                                  type="button"
-                                  onClick={() => {
-                                    onLaunchRoute(
-                                      `/article/${heroStories[heroSlideIdx % heroStories.length].slug}`,
-                                    );
-                                    onClose();
-                                  }}
-                                  className="text-left text-[18px] font-bold leading-snug hover:underline cursor-pointer border-none bg-transparent block"
-                                  style={{ color: "#ffffff" }}
-                                >
-                                  {heroStories[heroSlideIdx % heroStories.length].title}
-                                </button>
-                                <div className="flex items-center justify-between pt-1">
-                                  <div
-                                    className="flex items-center gap-3 text-[11.5px]"
-                                    style={{ color: "#e2e8f0" }}
-                                  >
-                                    <button
-                                      type="button"
-                                      onClick={() => {
-                                        const id =
-                                          heroStories[heroSlideIdx % heroStories.length].id;
-                                        setLikedArticles((prev) => ({ ...prev, [id]: !prev[id] }));
-                                      }}
-                                      className="inline-flex items-center gap-1 cursor-pointer border-none bg-transparent"
-                                      style={{ color: "#ffffff" }}
-                                    >
-                                      <ThumbsUp
-                                        className="w-3.5 h-3.5 fluent-3d-icon"
-                                        style={{ color: "#ffffff" }}
-                                      />
-                                      <span className="tabular-nums">
-                                        {heroStories[heroSlideIdx % heroStories.length].likes +
-                                          (likedArticles[
-                                            heroStories[heroSlideIdx % heroStories.length].id
-                                          ]
-                                            ? 1
-                                            : 0)}
-                                      </span>
-                                    </button>
-                                    <ThumbsDown
-                                      className="w-3.5 h-3.5 fluent-3d-icon opacity-80"
-                                      style={{ color: "#ffffff" }}
-                                    />
-                                    <span className="inline-flex items-center gap-1 tabular-nums">
-                                      <MessageSquare
-                                        className="w-3.5 h-3.5 fluent-3d-icon"
-                                        style={{ color: "#ffffff" }}
-                                      />
-                                      {heroStories[heroSlideIdx % heroStories.length].comments}
-                                    </span>
-                                  </div>
-
-                                  <div className="flex items-center gap-1">
-                                    {heroStories.map((s, idx) => (
-                                      <button
-                                        key={s.id}
-                                        type="button"
-                                        aria-label={`Slide ${idx + 1}`}
-                                        onClick={() => setHeroSlideIdx(idx)}
-                                        className={`h-1.5 rounded-full transition-all cursor-pointer border-none ${
-                                          idx === heroSlideIdx % heroStories.length
-                                            ? "w-4 bg-white"
-                                            : "w-1.5 bg-white/45"
-                                        }`}
-                                      />
-                                    ))}
-                                  </div>
-                                </div>
-                              </div>
-                            </div>
-                          )}
-
-                          {/* 2-Column Secondary Articles */}
-                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-                            {secondaryStories.map((art) => (
-                              <button
-                                key={art.id}
-                                type="button"
-                                onClick={() => {
-                                  onLaunchRoute(`/article/${art.slug}`);
-                                  onClose();
-                                }}
-                                className={`${cardSurfaceClass} overflow-hidden text-left hover:bg-white/95 dark:hover:bg-[#323740] cursor-pointer group flex flex-col`}
-                              >
-                                <div className="h-[135px] w-full overflow-hidden">
-                                  <img
-                                    src={art.image}
-                                    alt={art.title}
-                                    referrerPolicy="no-referrer"
-                                    className="w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-300"
-                                  />
-                                </div>
-                                <div className="p-3 space-y-1">
-                                  <div className="text-[11px]" style={mutedTextStyle}>
-                                    {art.source} · {art.time}
-                                  </div>
-                                  <div className="text-[13.5px] font-semibold leading-snug line-clamp-2">
-                                    {art.title}
-                                  </div>
-                                </div>
-                              </button>
-                            ))}
-                          </div>
-
-                          <div className="flex justify-center pt-1">
-                            <button
-                              type="button"
-                              onClick={() => {
-                                if (!extraArticlesShown) {
-                                  setExtraArticlesShown(true);
-                                } else {
-                                  onLaunchRoute("/news");
-                                  onClose();
-                                }
-                              }}
-                              className="fluent-btn-primary h-8 px-4 rounded-[6px] bg-[#0078d4] text-[12.5px] font-medium flex items-center gap-1 cursor-pointer border-none"
-                              style={{ color: "#ffffff" }}
-                            >
-                              <span>{extraArticlesShown ? "Open Feed" : "See more"}</span>
-                              <ChevronRight className="w-3.5 h-3.5" />
-                            </button>
-                          </div>
-                        </div>
-                      )}
-
-                      {discoverSubTab === "watch" && (
-                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-                          {(channels || []).slice(0, 6).map((ch) => (
-                            <button
-                              key={ch.id}
-                              type="button"
-                              onClick={() => {
-                                onSelectChannel(ch);
-                                onLaunchRoute(`/live-tv?channel=${ch.slug}`);
-                                onClose();
-                              }}
-                              className={`${cardSurfaceClass} p-3.5 flex items-center gap-3 text-left hover:bg-white/95 dark:hover:bg-[#323740] cursor-pointer`}
-                            >
-                              <div className="w-12 h-12 rounded-[8px] bg-black/[0.04] dark:bg-white/[0.06] flex items-center justify-center p-1.5 shrink-0">
-                                <img
-                                  src={ch.logo}
-                                  alt={ch.name}
-                                  referrerPolicy="no-referrer"
-                                  className="w-full h-full object-contain"
-                                />
-                              </div>
-                              <div className="min-w-0 flex-1">
-                                <div className="text-[13.5px] font-semibold truncate">
-                                  {ch.name}
-                                </div>
-                                <div className="text-[11.5px] truncate" style={mutedTextStyle}>
-                                  {ch.category || "Live Broadcast"}
-                                </div>
-                              </div>
-                              <Play className="w-4 h-4 shrink-0" style={linkTextStyle} />
-                            </button>
-                          ))}
-                        </div>
-                      )}
-
-                      {discoverSubTab === "play" && (
-                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-                          {[
-                            {
-                              title: "Craftmine",
-                              desc: "Build and explore blocks directly in browser",
-                              route: "/craftmine",
-                              icon: <Fluent3DCraftmineIcon className="w-10 h-10" />,
-                            },
-                            {
-                              title: "Ink Canvas",
-                              desc: "Sketch, draw, and export artwork",
-                              route: "/draws",
-                              icon: <Fluent3DDrawsIcon className="w-10 h-10" />,
-                            },
-                            {
-                              title: "Photopea",
-                              desc: "Advanced raster & PSD photo studio",
-                              route: "/photopea",
-                              icon: <Fluent3DPhotopeaIcon className="w-10 h-10" />,
-                            },
-                            {
-                              title: "HTML Writer",
-                              desc: "Live HTML/CSS/JS playground",
-                              route: "/html-writer",
-                              icon: <Fluent3DHtmlWriterIcon className="w-10 h-10" />,
-                            },
-                          ].map((app) => (
-                            <button
-                              key={app.title}
-                              type="button"
-                              onClick={() => {
-                                onLaunchRoute(app.route);
-                                onClose();
-                              }}
-                              className={`${cardSurfaceClass} p-4 flex items-center gap-3.5 text-left hover:bg-white/95 dark:hover:bg-[#323740] cursor-pointer`}
-                            >
-                              {app.icon}
-                              <div className="min-w-0 flex-1">
-                                <div className="text-[13.5px] font-semibold">{app.title}</div>
-                                <div className="text-[11.5px]" style={mutedTextStyle}>
-                                  {app.desc}
-                                </div>
-                              </div>
-                            </button>
-                          ))}
-                        </div>
-                      )}
-                    </div>
-                  </div>
-                </div>
-              )}
-
-              {/* TAB 3: SETTINGS (Screenshot 4) */}
-              {activeNav === "settings" && (
-                <div className="flex-1 overflow-y-auto px-6 py-5 space-y-5">
-                  <h2 className="text-[18px] font-semibold tracking-tight">Settings</h2>
-
-                  <div className="space-y-2.5 max-w-[760px]">
-                    {/* Discover Toggle */}
-                    <div
-                      className={`${cardSurfaceClass} px-4 py-3.5 flex items-center justify-between gap-4`}
-                    >
-                      <div className="flex items-center gap-3.5 min-w-0">
-                        <DiscoverButterflyIcon className="w-6 h-6" />
-                        <div className="min-w-0">
-                          <div className="text-[13.5px] font-medium">Discover</div>
-                          <div className="text-[11.5px]" style={mutedTextStyle}>
-                            Microsoft Start Feed
-                          </div>
-                        </div>
-                      </div>
-                      <div className="flex items-center gap-2.5 shrink-0">
-                        <WinUIToggle
-                          checked={prefs.discoverEnabled}
-                          onChange={() =>
-                            updatePrefs((p) => ({ ...p, discoverEnabled: !p.discoverEnabled }))
-                          }
-                          ariaLabel="Toggle Discover feed"
-                        />
-                        <span className="text-[12.5px] w-7">
-                          {prefs.discoverEnabled ? "On" : "Off"}
-                        </span>
-                      </div>
-                    </div>
-
-                    {/* Browse Dashboards */}
-                    <div
-                      className={`${cardSurfaceClass} px-4 py-3.5 flex items-center justify-between gap-4`}
-                    >
-                      <div className="text-[13.5px] font-medium">
-                        Get more dashboards from the Microsoft Store
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setActiveNav("widgets");
-                          setIsAddModalOpen(true);
-                        }}
-                        className="h-8 px-3.5 rounded-[6px] bg-white dark:bg-white/[0.08] hover:bg-black/[0.04] dark:hover:bg-white/[0.12] border border-black/15 dark:border-white/15 text-[12.5px] font-medium cursor-pointer shrink-0"
-                      >
-                        Browse dashboards
-                      </button>
-                    </div>
-
-                    {/* More settings */}
-                    <div className="pt-2 space-y-2">
-                      <h3 className="text-[13px] font-semibold">More settings</h3>
-
-                      <div className={`${cardSurfaceClass} overflow-hidden`}>
-                        <button
-                          type="button"
-                          onClick={() => setNotificationsExpanded((v) => !v)}
-                          className="w-full px-4 py-3.5 flex items-center justify-between gap-4 hover:bg-black/[0.03] dark:hover:bg-white/[0.04] cursor-pointer border-none bg-transparent text-left"
-                        >
-                          <div className="flex items-center gap-3.5 min-w-0">
-                            <Bell className="w-4.5 h-4.5 shrink-0" />
-                            <div>
-                              <div className="text-[13.5px] font-medium">Notifications</div>
-                              <div className="text-[11.5px]" style={mutedTextStyle}>
-                                Manage taskbar notifications from your widgets and boards
-                              </div>
-                            </div>
-                          </div>
-                          <ChevronRight
-                            className={`w-4 h-4 transition-transform ${notificationsExpanded ? "rotate-90" : ""}`}
-                          />
-                        </button>
-
-                        <AnimatePresence>
-                          {notificationsExpanded && (
-                            <motion.div
-                              initial={{ height: 0, opacity: 0 }}
-                              animate={{ height: "auto", opacity: 1 }}
-                              exit={{ height: 0, opacity: 0 }}
-                              className="overflow-hidden border-t border-black/[0.06] dark:border-white/[0.07]"
-                            >
-                              <div className="px-11 py-3 space-y-2.5 text-[12.5px]">
-                                {(
-                                  [
-                                    {
-                                      key: "weatherAlerts",
-                                      label: "Weather alerts & severe advisories",
-                                    },
-                                    {
-                                      key: "breakingNews",
-                                      label: "Breaking news & Sodium updates",
-                                    },
-                                    { key: "sportsScores", label: "Live sports score updates" },
-                                  ] as const
-                                ).map((item) => (
-                                  <div key={item.key} className="flex items-center justify-between">
-                                    <span>{item.label}</span>
-                                    <WinUIToggle
-                                      checked={prefs.notificationsEnabled[item.key]}
-                                      onChange={() =>
-                                        updatePrefs((p) => ({
-                                          ...p,
-                                          notificationsEnabled: {
-                                            ...p.notificationsEnabled,
-                                            [item.key]: !p.notificationsEnabled[item.key],
-                                          },
-                                        }))
-                                      }
-                                      ariaLabel={item.label}
-                                    />
-                                  </div>
-                                ))}
-                              </div>
-                            </motion.div>
-                          )}
-                        </AnimatePresence>
-                      </div>
-
-                      <div
-                        className={`${cardSurfaceClass} px-4 py-3.5 flex items-center justify-between gap-4`}
-                      >
-                        <div className="flex items-center gap-3.5 min-w-0">
-                          <Tv className="w-4.5 h-4.5 shrink-0" />
-                          <div>
-                            <div className="text-[13.5px] font-medium">Open on hover</div>
-                            <div className="text-[11.5px]" style={mutedTextStyle}>
-                              Opens when hovering on the taskbar icon
-                            </div>
-                          </div>
-                        </div>
-                        <div className="flex items-center gap-2.5 shrink-0">
-                          <WinUIToggle
-                            checked={prefs.openOnHover}
-                            onChange={() =>
-                              updatePrefs((p) => ({ ...p, openOnHover: !p.openOnHover }))
-                            }
-                            ariaLabel="Open on hover"
-                          />
-                          <span className="text-[12.5px] w-7">
-                            {prefs.openOnHover ? "On" : "Off"}
-                          </span>
-                        </div>
-                      </div>
-                    </div>
-
-                    {/* About */}
-                    <div className="pt-2 space-y-2">
-                      <h3 className="text-[13px] font-semibold">About</h3>
-
-                      <div
-                        className={`${cardSurfaceClass} overflow-hidden divide-y divide-black/[0.06] dark:divide-white/[0.07]`}
-                      >
-                        <button
-                          type="button"
-                          onClick={() => setAboutExpanded((v) => !v)}
-                          className="w-full px-4 py-3.5 flex items-center justify-between gap-4 hover:bg-black/[0.03] dark:hover:bg-white/[0.04] cursor-pointer border-none bg-transparent text-left"
-                        >
-                          <div className="flex items-center gap-3.5">
-                            <Info className="w-4.5 h-4.5 shrink-0" />
-                            <div>
-                              <div className="text-[13.5px] font-medium">Widgets</div>
-                              <div className="text-[11.5px] tabular-nums" style={mutedTextStyle}>
-                                Version: 526.31400.0.0
-                              </div>
-                            </div>
-                          </div>
-                          {aboutExpanded ? (
-                            <ChevronUp className="w-4 h-4" />
-                          ) : (
-                            <ChevronDown className="w-4 h-4" />
-                          )}
-                        </button>
-
-                        {aboutExpanded && (
-                          <>
-                            {[
-                              {
-                                label: "Learn more",
-                                action: () => {
-                                  onLaunchRoute("/about");
-                                  onClose();
-                                },
-                              },
-                              {
-                                label: "Give feedback",
-                                action: () => {
-                                  onLaunchRoute("/feedback");
-                                  onClose();
-                                },
-                              },
-                              {
-                                label: "Terms of use",
-                                action: () =>
-                                  showAppToast(
-                                    "Sodium Insider Preview · Build 27001 Terms",
-                                    "info",
-                                  ),
-                              },
-                              {
-                                label: "Consumer health privacy",
-                                action: () =>
-                                  showAppToast(
-                                    "Local-only storage in browser IndexedDB/localStorage",
-                                    "info",
-                                  ),
-                              },
-                              {
-                                label: "Privacy statement",
-                                action: () =>
-                                  showAppToast("Preferences stay on your device", "info"),
-                              },
-                            ].map((row) => (
-                              <button
-                                key={row.label}
-                                type="button"
-                                onClick={row.action}
-                                className="w-full px-11 py-3 flex items-center justify-between text-[13px] hover:bg-black/[0.03] dark:hover:bg-white/[0.04] cursor-pointer border-none bg-transparent text-left"
-                              >
-                                <span>{row.label}</span>
-                                <ExternalLink className="w-3.5 h-3.5 opacity-60" />
-                              </button>
-                            ))}
-                          </>
-                        )}
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              )}
-            </div>
-
-            {/* ADD WIDGET MODAL (WinUI 3 ContentDialog animation + 100% live widget preview) */}
-            <AnimatePresence>
-              {isAddModalOpen && (
-                <div className="absolute inset-0 z-50 flex items-center justify-center p-4">
-                  <motion.div
-                    variants={shouldAnimateModal ? modalBackdropVariants : undefined}
-                    initial={shouldAnimateModal ? "initial" : false}
-                    animate="animate"
-                    exit={shouldAnimateModal ? "exit" : undefined}
-                    onClick={() => setIsAddModalOpen(false)}
-                    className="absolute inset-0 bg-black/40 backdrop-blur-xs"
-                  />
-
-                  <motion.div
-                    variants={shouldAnimateModal ? modalDialogVariants : undefined}
-                    initial={shouldAnimateModal ? "initial" : false}
-                    animate="animate"
-                    exit={shouldAnimateModal ? "exit" : undefined}
-                    onClick={(e) => e.stopPropagation()}
-                    className="fluent-modal-dialog windows-mica-frame relative z-10 w-full max-w-[580px] h-[500px] rounded-[12px] border border-black/10 dark:border-white/15 shadow-2xl flex flex-col overflow-hidden"
+                <div className="flex justify-center pt-0.5">
+                  <button
+                    type="button"
+                    id="btn-widgets-add"
+                    onClick={openAddWidgetsWindow}
+                    className="h-8 px-4 rounded-[10px] border border-white/50 dark:border-white/[0.14] bg-white/75 dark:bg-[#1e222b]/75 hover:bg-white/90 dark:hover:bg-[#272c38]/90 backdrop-blur-2xl shadow-md text-[12px] font-medium cursor-pointer inline-flex items-center gap-1.5 transition-colors"
                   >
-                    {/* Modal Header */}
-                    <div className="px-4 py-2.5 flex items-center justify-between border-b border-black/[0.06] dark:border-white/[0.08] shrink-0">
-                      <span className="text-[12.5px] font-medium">Add widget</span>
-                      <button
-                        type="button"
-                        aria-label="Close add widget"
-                        onClick={() => setIsAddModalOpen(false)}
-                        className="w-7 h-7 rounded-[6px] flex items-center justify-center hover:bg-black/[0.06] dark:hover:bg-white/[0.08] cursor-pointer border-none bg-transparent"
-                      >
-                        <X className="w-4 h-4" />
-                      </button>
-                    </div>
-
-                    {/* Modal Split Body */}
-                    <div className="flex-1 min-h-0 flex">
-                      {/* Left Widget Picker List */}
-                      <div className="w-[190px] shrink-0 border-r border-black/[0.06] dark:border-white/[0.08] flex flex-col justify-between p-1.5 overflow-y-auto">
-                        <div className="space-y-0.5">
-                          {WIDGET_CATALOG.map((item) => {
-                            const selected = selectedCatalogId === item.id;
-                            return (
-                              <button
-                                key={item.id}
-                                type="button"
-                                onClick={() => setSelectedCatalogId(item.id)}
-                                className={`relative w-full h-9 px-3 rounded-[6px] flex items-center gap-2.5 text-[12.5px] cursor-pointer border-none text-left transition-colors ${
-                                  selected
-                                    ? "bg-black/[0.06] dark:bg-white/[0.10] font-semibold"
-                                    : "hover:bg-black/[0.04] dark:hover:bg-white/[0.06] bg-transparent"
-                                }`}
-                              >
-                                {selected && (
-                                  <span className="absolute left-0.5 top-2 bottom-2 w-[3px] rounded-full bg-[#0067c0] dark:bg-[#4cc2ff]" />
-                                )}
-                                <span
-                                  className="w-2.5 h-2.5 rounded-[3px] shrink-0"
-                                  style={{ backgroundColor: item.accentColor }}
-                                />
-                                <span className="truncate">{item.title}</span>
-                              </button>
-                            );
-                          })}
-                        </div>
-                        <button
-                          type="button"
-                          onClick={() =>
-                            showAppToast("All available Sodium widgets are listed above", "info")
-                          }
-                          className="mt-2 px-3 py-2 text-[12px] font-medium hover:underline text-left cursor-pointer border-none bg-transparent"
-                          style={linkTextStyle}
-                        >
-                          Find more widgets
-                        </button>
-                      </div>
-
-                      {/* Right Preview Pane: Renders 100% the real widget card from Widgets tab */}
-                      <div className="flex-1 min-w-0 p-4 flex flex-col items-center justify-between bg-white/35 dark:bg-black/15 overflow-hidden">
-                        {(() => {
-                          const cat =
-                            WIDGET_CATALOG.find((c) => c.id === selectedCatalogId) ||
-                            WIDGET_CATALOG[1];
-                          const alreadyAdded = prefs.enabledWidgets.includes(cat.id);
-                          return (
-                            <>
-                              <h3 className="text-[19px] font-semibold tracking-tight shrink-0">
-                                {cat.title}
-                              </h3>
-
-                              <div className="flex-1 min-h-0 w-full overflow-y-auto flex items-center justify-center py-2 px-1">
-                                <div className="w-full max-w-[285px]">
-                                  {renderWidgetCard(cat.id, true)}
-                                </div>
-                              </div>
-
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  if (alreadyAdded) {
-                                    removeWidget(cat.id);
-                                  } else {
-                                    addWidget(cat.id);
-                                  }
-                                }}
-                                className="fluent-btn-primary h-8 px-4 rounded-[6px] bg-[#0078d4] hover:bg-[#106ebe] text-[12.5px] font-medium flex items-center gap-1.5 cursor-pointer border-none shrink-0"
-                                style={{ color: "#ffffff" }}
-                              >
-                                {alreadyAdded ? (
-                                  <>
-                                    <Check className="w-3.5 h-3.5" />
-                                    <span>Added (Remove)</span>
-                                  </>
-                                ) : (
-                                  <>
-                                    <Plus className="w-3.5 h-3.5" />
-                                    <span>Add widget</span>
-                                  </>
-                                )}
-                              </button>
-                            </>
-                          );
-                        })()}
-                      </div>
-                    </div>
-                  </motion.div>
+                    <Plus className="w-3.5 h-3.5" />
+                    <span>Add widgets</span>
+                  </button>
                 </div>
-              )}
-            </AnimatePresence>
-
-            {showBoardSplash && (
-              <div
-                role="status"
-                aria-label="Loading Widgets"
-                className="absolute inset-0 z-[100] flex flex-col items-center justify-center gap-5"
-                style={{
-                  backgroundColor: isLightMode ? "#ffffff" : "#202020",
-                  backgroundImage: "none",
-                  opacity: 1,
-                  isolation: "isolate",
-                }}
-              >
-                <WidgetsNavIcon active className="w-16 h-16 shrink-0 drop-shadow-sm" />
-                <SpinningRing size={34} ariaLabel="Loading Widgets" />
-              </div>
+              </>
             )}
           </div>
         </motion.div>

@@ -45,9 +45,7 @@ import {
   flyoutPanelClassName,
   flyoutPanelStyle,
 } from "./FlyoutDropdown";
-import { NEWS_DATA } from "../data/news";
 import { parseM3UPlaylist, downloadPlaylistFile } from "../utils/m3uParser";
-import { exportArticleToDocx } from "../utils/docxExport";
 
 interface ToolsMenuProps {
   currentRoute: string;
@@ -57,8 +55,6 @@ interface ToolsMenuProps {
   onNavigate: (route: string) => void;
   onOpenHelp: () => void;
   onOpenDiscord: () => void;
-  onOpenSummarize: (article: NewsArticle) => void;
-  onOpenTextToSpeech?: (article: NewsArticle) => void;
   onOpenFindWords: () => void;
   onOpenAddStream: () => void;
   onImportChannels: (newChannels: Channel[]) => void;
@@ -80,8 +76,6 @@ export const ToolsMenu: React.FC<ToolsMenuProps> = ({
   onNavigate,
   onOpenHelp,
   onOpenDiscord,
-  onOpenSummarize,
-  onOpenTextToSpeech,
   onOpenFindWords,
   onOpenAddStream,
   onImportChannels,
@@ -138,33 +132,11 @@ export const ToolsMenu: React.FC<ToolsMenuProps> = ({
   const { settings } = useSettings();
 
   // Determine current active section & whether Tools is relevant for this page
-  const isNews = currentRoute.startsWith("/news");
   const isLiveTV =
     currentRoute.startsWith("/live-tv") ||
     currentRoute.startsWith("/channels") ||
     currentRoute.startsWith("/test");
-  const isOther = !isNews && !isLiveTV;
-
-  // Find active article if on news
-  const currentNewsArticle: NewsArticle = (() => {
-    if (currentRoute.startsWith("/news/")) {
-      const slug = currentRoute.replace("/news/", "");
-      return NEWS_DATA.find((a) => a.slug === slug) || NEWS_DATA[0];
-    }
-    return NEWS_DATA[0];
-  })();
-
-  // Check if active article is locked in session
-  const isCurrentArticleLocked = (() => {
-    if (!currentNewsArticle || !currentNewsArticle.isLocked) return false;
-    try {
-      const saved = sessionStorage.getItem("waves_unlocked_articles");
-      const unlocked = saved ? JSON.parse(saved) : {};
-      return !unlocked[currentNewsArticle.slug];
-    } catch {
-      return true;
-    }
-  })();
+  const isOther = !isLiveTV;
 
   const handleMouseEnter = () => {
     if (!isRelevant || !showTrigger) return;
@@ -185,21 +157,6 @@ export const ToolsMenu: React.FC<ToolsMenuProps> = ({
   const showToast = (msg: string) => {
     setCopiedToast(msg);
     setTimeout(() => setCopiedToast(null), 2500);
-  };
-
-  // Handler for Export .docx
-  const handleExportDocx = async () => {
-    setExportingDocx(true);
-    try {
-      await exportArticleToDocx(currentNewsArticle);
-      showToast("Successfully exported .docx file!");
-    } catch (e) {
-      console.error(e);
-      showToast("Failed to export Word document.");
-    } finally {
-      setExportingDocx(false);
-      setIsOpen(false);
-    }
   };
 
   // Handler for Export M3U8
@@ -339,7 +296,7 @@ export const ToolsMenu: React.FC<ToolsMenuProps> = ({
                   </span>
                 </div>
                 <span className="text-[10px] font-medium px-1.5 py-0.5 rounded-[3px] bg-black/5 dark:bg-white/10 text-neutral-600 dark:text-neutral-400">
-                  {isNews ? "News" : isLiveTV ? "Live TV" : "System"}
+                  {isLiveTV ? "Live TV" : "System"}
                 </span>
               </div>
 
@@ -441,186 +398,6 @@ export const ToolsMenu: React.FC<ToolsMenuProps> = ({
                     </div>
                     <span className="text-[10px] font-mono text-neutral-400 dark:text-neutral-500">
                       .m3u8
-                    </span>
-                  </button>
-
-                  <div className="my-1 mx-1 h-[1px] bg-black/[0.08] dark:bg-white/[0.08]" />
-
-                  <button
-                    id="tool-home-text-to-speech"
-                    type="button"
-                    onClick={() => {
-                      setIsOpen(false);
-                      onOpenTextToSpeech?.(NEWS_DATA[0]);
-                    }}
-                    className="fluent-reveal-item w-full h-[34px] px-2.5 rounded-[4px] flex items-center justify-between text-[13px] font-normal transition-colors text-left cursor-default text-[#1b1b1b] dark:text-[#f3f3f3] hover:bg-black/5 dark:hover:bg-white/[0.08] active:bg-black/10 dark:active:bg-white/[0.05]"
-                    {...revealProps}
-                  >
-                    <div className="flex items-center gap-2.5 truncate">
-                      <Volume2 className="w-4 h-4 text-[#555555] dark:text-[#cccccc] shrink-0" />
-                      <span className="truncate">Text to Speech</span>
-                    </div>
-                    <span className="text-[10px] font-mono text-neutral-400 dark:text-neutral-500">
-                      TTS
-                    </span>
-                  </button>
-                </div>
-              )}
-
-              {/* Menu Items for NEWS */}
-              {isNews && (
-                <div className="space-y-0.5">
-                  {/* 1. Summarize News */}
-                  <button
-                    id="tool-news-summarize"
-                    type="button"
-                    disabled={isCurrentArticleLocked}
-                    onClick={() => {
-                      if (isCurrentArticleLocked) return;
-                      setIsOpen(false);
-                      onOpenSummarize(currentNewsArticle);
-                    }}
-                    className={`fluent-reveal-item w-full h-[34px] px-2.5 rounded-[4px] flex items-center justify-between text-[13px] font-normal transition-colors text-left cursor-default ${
-                      isCurrentArticleLocked
-                        ? "opacity-40 cursor-not-allowed"
-                        : "text-[#1b1b1b] dark:text-[#f3f3f3] hover:bg-black/5 dark:hover:bg-white/[0.08] active:bg-black/10 dark:active:bg-white/[0.05]"
-                    }`}
-                    title={
-                      isCurrentArticleLocked
-                        ? "Article is locked, unlock to summarize"
-                        : "Summarize article with AI"
-                    }
-                    {...revealProps}
-                  >
-                    <div className="flex items-center gap-2.5 truncate">
-                      <Sparkles className="w-4 h-4 text-[#4cc2ff] shrink-0" />
-                      <span className="truncate">
-                        {isCurrentArticleLocked ? "Summarize (Locked)" : "Summarize Content"}
-                      </span>
-                    </div>
-                    <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-[3px] bg-[#4cc2ff]/15 text-[#4cc2ff]">
-                      AI
-                    </span>
-                  </button>
-
-                  {/* 2. Text to speech */}
-                  <button
-                    id="tool-news-text-to-speech"
-                    type="button"
-                    disabled={isCurrentArticleLocked}
-                    onClick={() => {
-                      if (isCurrentArticleLocked) return;
-                      setIsOpen(false);
-                      onOpenTextToSpeech?.(currentNewsArticle);
-                    }}
-                    className={`fluent-reveal-item w-full h-[34px] px-2.5 rounded-[4px] flex items-center justify-between text-[13px] font-normal transition-colors text-left cursor-default ${
-                      isCurrentArticleLocked
-                        ? "opacity-40 cursor-not-allowed"
-                        : "text-[#1b1b1b] dark:text-[#f3f3f3] hover:bg-black/5 dark:hover:bg-white/[0.08] active:bg-black/10 dark:active:bg-white/[0.05]"
-                    }`}
-                    title={
-                      isCurrentArticleLocked
-                        ? "Article is locked, unlock to listen"
-                        : "Read article aloud"
-                    }
-                    {...revealProps}
-                  >
-                    <div className="flex items-center gap-2.5 truncate">
-                      <Volume2 className="w-4 h-4 text-[#555555] dark:text-[#cccccc] shrink-0" />
-                      <span className="truncate">
-                        {isCurrentArticleLocked ? "Read Article (Locked)" : "Read Article"}
-                      </span>
-                    </div>
-                    <span className="text-[10px] font-mono text-neutral-400 dark:text-neutral-500">
-                      TTS
-                    </span>
-                  </button>
-
-                  {/* 3. Find words */}
-                  <button
-                    id="tool-news-find-words"
-                    type="button"
-                    onClick={() => {
-                      setIsOpen(false);
-                      onOpenFindWords();
-                    }}
-                    className="fluent-reveal-item w-full h-[34px] px-2.5 rounded-[4px] flex items-center justify-between text-[13px] font-normal transition-colors text-left cursor-default text-[#1b1b1b] dark:text-[#f3f3f3] hover:bg-black/5 dark:hover:bg-white/[0.08] active:bg-black/10 dark:active:bg-white/[0.05]"
-                    {...revealProps}
-                  >
-                    <div className="flex items-center gap-2.5 truncate">
-                      <FluentSearchIcon className="w-4 h-4 text-[#555555] dark:text-[#cccccc] shrink-0" />
-                      <span className="truncate">Find in Article</span>
-                    </div>
-                    <span className="text-[10px] font-mono text-neutral-400 dark:text-neutral-500">
-                      ⌘F
-                    </span>
-                  </button>
-
-                  <div className="my-1 mx-1 h-[1px] bg-black/[0.08] dark:bg-white/[0.08]" />
-
-                  {/* 4. Font size with Fluent Number Stepper */}
-                  <div
-                    id="tool-news-font-size"
-                    className="fluent-reveal-item w-full h-[34px] px-2.5 rounded-[4px] flex items-center justify-between text-[13px] font-normal text-[#1b1b1b] dark:text-[#f3f3f3] cursor-default"
-                    {...revealProps}
-                  >
-                    <div className="flex items-center gap-2.5">
-                      <Type className="w-4 h-4 text-[#555555] dark:text-[#cccccc] shrink-0" />
-                      <span>Reading Font Size</span>
-                    </div>
-                    <div className="flex items-center rounded-[4px] border border-black/15 dark:border-white/15 bg-black/5 dark:bg-white/5 h-6">
-                      <button
-                        type="button"
-                        onClick={() => onChangeFontSize(Math.max(14, fontSize - 2))}
-                        className="w-6 h-full flex items-center justify-center hover:bg-black/10 dark:hover:bg-white/10 rounded-l-[3px] text-xs transition-colors cursor-default"
-                        title="Decrease font size"
-                      >
-                        <Minus className="w-3 h-3 text-[#1b1b1b] dark:text-[#f3f3f3]" />
-                      </button>
-                      <span className="px-1.5 text-[11px] font-mono font-medium text-center min-w-[32px] text-[#1b1b1b] dark:text-[#f3f3f3]">
-                        {fontSize}px
-                      </span>
-                      <button
-                        type="button"
-                        onClick={() => onChangeFontSize(Math.min(24, fontSize + 2))}
-                        className="w-6 h-full flex items-center justify-center hover:bg-black/10 dark:hover:bg-white/10 rounded-r-[3px] text-xs transition-colors cursor-default"
-                        title="Increase font size"
-                      >
-                        <Plus className="w-3 h-3 text-[#1b1b1b] dark:text-[#f3f3f3]" />
-                      </button>
-                    </div>
-                  </div>
-
-                  {/* 5. Export as .docx */}
-                  <button
-                    id="tool-news-export-docx"
-                    type="button"
-                    onClick={handleExportDocx}
-                    disabled={exportingDocx || isCurrentArticleLocked}
-                    className={`fluent-reveal-item w-full h-[34px] px-2.5 rounded-[4px] flex items-center justify-between text-[13px] font-normal transition-colors text-left cursor-default ${
-                      isCurrentArticleLocked
-                        ? "opacity-40 cursor-not-allowed"
-                        : "text-[#1b1b1b] dark:text-[#f3f3f3] hover:bg-black/5 dark:hover:bg-white/[0.08] active:bg-black/10 dark:active:bg-white/[0.05]"
-                    }`}
-                    title={
-                      isCurrentArticleLocked
-                        ? "Article is locked, unlock to export .docx"
-                        : "Export article as .docx"
-                    }
-                    {...revealProps}
-                  >
-                    <div className="flex items-center gap-2.5 truncate">
-                      <FileDown className="w-4 h-4 text-[#555555] dark:text-[#cccccc] shrink-0" />
-                      <span className="truncate">
-                        {isCurrentArticleLocked
-                          ? "Export .docx (Locked)"
-                          : exportingDocx
-                            ? "Exporting .docx..."
-                            : "Export Word (.docx)"}
-                      </span>
-                    </div>
-                    <span className="text-[10px] font-mono text-neutral-400 dark:text-neutral-500">
-                      .docx
                     </span>
                   </button>
                 </div>

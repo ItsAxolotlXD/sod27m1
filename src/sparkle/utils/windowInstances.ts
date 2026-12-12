@@ -8,8 +8,6 @@ export function getAppGroup(route: string): string {
   const b = baseOf(route);
   if (b === "/" || b === "/home" || b === "/home-preview") return "home";
   if (b === "/live-tv" || b === "/watch-preview" || b.startsWith("/watch")) return "watch";
-  if (b === "/news" || b === "/updates" || b.startsWith("/news/") || b.startsWith("/article"))
-    return "news";
   if (
     b === "/notes" ||
     b.startsWith("/notes/") ||
@@ -39,13 +37,13 @@ export function getAppGroup(route: string): string {
   if (b === "/screensight" || b.startsWith("/screensight/")) return "screensight";
   if (b === "/task-manager" || b.startsWith("/task-manager/")) return "task-manager";
   if (b === "/sodver" || b.startsWith("/sodver/")) return "sodver";
+  if (b === "/add-widgets" || b.startsWith("/add-widgets/")) return "add-widgets";
   return b;
 }
 
 const GROUP_LAUNCH_ROUTES: Record<string, string> = {
   home: "/",
   watch: "/live-tv",
-  news: "/news",
   notes: "/notes",
   screenbox: "/screenbox",
   draws: "/draws",
@@ -60,6 +58,7 @@ const GROUP_LAUNCH_ROUTES: Record<string, string> = {
   screensight: "/screensight",
   "task-manager": "/task-manager",
   sodver: "/sodver",
+  "add-widgets": "/add-widgets",
 };
 
 /** The route a fresh window of this app starts on (its home screen, not the current page). */
@@ -69,7 +68,7 @@ export function getAppLaunchRoute(route: string): string {
 }
 
 /** Apps that, like Preferences, only ever have one window. */
-const SINGLE_INSTANCE_GROUPS = new Set(["project-odion", "sodver", "task-manager"]);
+const SINGLE_INSTANCE_GROUPS = new Set(["project-odion", "sodver", "task-manager", "add-widgets"]);
 
 export function isSingleInstanceApp(route: string): boolean {
   return SINGLE_INSTANCE_GROUPS.has(getAppGroup(route));

@@ -45,8 +45,6 @@ import {
   FluentHomeIcon,
   FluentWatchIcon,
   FluentLiveTvIcon,
-  FluentArticlesIcon,
-  FluentNewsIcon,
   FluentNotesIcon,
   FluentUserIcon,
   FluentPersonDeleteIcon,
@@ -70,7 +68,6 @@ import {
 } from "./FluentIcons";
 import {
   Fluent3DHomeIcon,
-  Fluent3DArticlesIcon,
   Fluent3DUpdatesIcon,
   Fluent3DWatchIcon,
   Fluent3DWatchPreviewIcon,
@@ -99,7 +96,7 @@ import { useFavorites } from "../hooks/useFavorites";
 import { useSettings } from "../hooks/useSettings";
 import { CHANNELS_DATA } from "../data/channels";
 import { showAppToast } from "../utils/toast";
-import { Channel, NewsArticle } from "../types";
+import { Channel } from "../types";
 import { DiscordWelcomeModal } from "./DiscordWelcomeModal";
 import { UnderConstructionModal } from "./UnderConstructionModal";
 import { parseM3UPlaylist, downloadPlaylistFile } from "../utils/m3uParser";
@@ -260,8 +257,6 @@ interface SidebarProps {
   currentChannel?: Channel;
   onOpenHelp?: () => void;
   onOpenDiscord?: () => void;
-  onOpenSummarize?: (article: NewsArticle) => void;
-  onOpenTextToSpeech?: (article: NewsArticle) => void;
   onOpenFindWords?: () => void;
   onOpenAddStream?: () => void;
   onImportChannels?: (channels: Channel[]) => void;
@@ -545,8 +540,6 @@ export const Sidebar: React.FC<SidebarProps> = ({
   currentChannel,
   onOpenHelp = () => {},
   onOpenDiscord = () => {},
-  onOpenSummarize = (_article: NewsArticle) => {},
-  onOpenTextToSpeech = (_article: NewsArticle) => {},
   onOpenFindWords = () => {},
   onOpenAddStream = () => {},
   onImportChannels = (_channels: Channel[]) => {},
@@ -848,13 +841,6 @@ export const Sidebar: React.FC<SidebarProps> = ({
         icon: FluentWatchIcon,
         hasSubmenu: true,
       },
-      {
-        id: "news",
-        label: "Articles",
-        secondary: "Articles",
-        route: "/news",
-        icon: FluentArticlesIcon,
-      },
     ];
 
     if (settings.developerMode) {
@@ -872,18 +858,6 @@ export const Sidebar: React.FC<SidebarProps> = ({
 
   const isCurrentActive = (route: string) => {
     if (route === "/" && (currentRoute === "/" || currentRoute === "/home")) return true;
-    if (
-      route === "/news" &&
-      (currentRoute === "/news" ||
-        currentRoute.startsWith("/article") ||
-        currentRoute.startsWith("/news/"))
-    )
-      return true;
-    if (
-      route === "/updates" &&
-      (currentRoute === "/updates" || currentRoute.startsWith("/updates"))
-    )
-      return true;
     if (
       route === "/live-tv" &&
       (currentRoute === "/live-tv" || currentRoute.startsWith("/live-tv"))
@@ -1253,24 +1227,6 @@ export const Sidebar: React.FC<SidebarProps> = ({
             WinUI 3
           </span>
         </button>
-
-        {/* Article contextual tools */}
-        {(currentRoute === "/news" || currentRoute.startsWith("/article")) && (
-          <>
-            <div className="my-1 mx-1 h-[1px] bg-black/10 dark:bg-white/10" />
-            <button
-              type="button"
-              onClick={() => {
-                setIsToolsFlyoutOpen(false);
-                onOpenFindWords();
-              }}
-              className="w-full h-[36px] px-3 rounded-[4px] flex items-center gap-2.5 text-[13px] text-[#111827] dark:text-white hover:bg-black/5 dark:hover:bg-white/10 active:bg-black/10 dark:active:bg-white/15 transition-colors cursor-pointer text-left"
-            >
-              <FluentSearchIcon className="w-4 h-4 text-neutral-500 dark:text-neutral-300 shrink-0" />
-              <span>Find words</span>
-            </button>
-          </>
-        )}
       </motion.div>
     );
   };
@@ -1570,39 +1526,6 @@ export const Sidebar: React.FC<SidebarProps> = ({
             >
               <FluentHomeIcon className="w-5 h-5 shrink-0 text-black dark:text-white" />
               <span className="truncate text-[13.5px]">Home</span>
-            </button>
-          </div>
-
-          {/* 2. Feed */}
-          <div className="shrink-0">
-            <button
-              type="button"
-              id={isMobile ? "mobile-nav-articles" : "sidebar-nav-articles"}
-              draggable
-              onDragStart={(e) => setSodiumDragData(e, { kind: "app", appId: "news" })}
-              data-nav-active={
-                currentRoute === "/news" ||
-                currentRoute.startsWith("/article") ||
-                currentRoute.startsWith("/news/") ||
-                currentRoute === "/updates" ||
-                currentRoute.startsWith("/updates")
-                  ? "true"
-                  : undefined
-              }
-              onClick={() => handleNavClick("/news")}
-              aria-label="Feed"
-              className={`sidebar-nav-item w-full h-[34px] flex items-center gap-3.5 px-3 cursor-pointer relative text-left rounded-[6px] transition-colors ${
-                currentRoute === "/news" ||
-                currentRoute.startsWith("/article") ||
-                currentRoute.startsWith("/news/") ||
-                currentRoute === "/updates" ||
-                currentRoute.startsWith("/updates")
-                  ? "bg-black/5 dark:bg-white/[0.08] text-black dark:text-white font-medium shadow-xs"
-                  : "text-black dark:text-white hover:bg-black/5 dark:hover:bg-white/[0.05] hover:text-black dark:hover:text-white"
-              }`}
-            >
-              <FluentNewsIcon className="w-5 h-5 shrink-0 text-black dark:text-white" />
-              <span className="truncate text-[13.5px]">Feed</span>
             </button>
           </div>
 
@@ -2371,38 +2294,6 @@ export const Sidebar: React.FC<SidebarProps> = ({
                   }`}
                 >
                   <FluentHomeIcon className="w-5 h-5 text-black dark:text-white" />
-                </button>
-
-                {/* 2. Feed Icon */}
-                <button
-                  type="button"
-                  id="sidebar-collapsed-articles"
-                  draggable
-                  onDragStart={(e) => setSodiumDragData(e, { kind: "app", appId: "news" })}
-                  data-nav-active={
-                    currentRoute === "/news" ||
-                    currentRoute.startsWith("/article") ||
-                    currentRoute.startsWith("/news/") ||
-                    currentRoute === "/updates" ||
-                    currentRoute.startsWith("/updates")
-                      ? "true"
-                      : undefined
-                  }
-                  onClick={() => handleNavClick("/news")}
-                  onMouseEnter={(e) => showTooltip("Feed", e)}
-                  onMouseLeave={hideTooltip}
-                  aria-label="Feed"
-                  className={`sidebar-nav-item w-10 h-[34px] rounded-[6px] shrink-0 flex items-center justify-center relative transition-colors cursor-pointer ${
-                    currentRoute === "/news" ||
-                    currentRoute.startsWith("/article") ||
-                    currentRoute.startsWith("/news/") ||
-                    currentRoute === "/updates" ||
-                    currentRoute.startsWith("/updates")
-                      ? "bg-black/5 dark:bg-white/[0.08] text-black dark:text-white shadow-xs"
-                      : "text-black dark:text-white hover:bg-black/5 dark:hover:bg-white/[0.05] hover:text-black dark:hover:text-white"
-                  }`}
-                >
-                  <FluentNewsIcon className="w-5 h-5 text-black dark:text-white" />
                 </button>
 
                 {/* Divider: Apps */}

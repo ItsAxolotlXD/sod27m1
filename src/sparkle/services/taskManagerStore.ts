@@ -976,7 +976,6 @@ class TaskManagerStore {
       "sound recorder": "/sound-memos",
       soundrecorder: "/sound-memos",
       camera: "/camera",
-      feed: "/news",
       watch: "/live-tv",
       "html writer": "/html-writer",
       feedback: "/feedback",

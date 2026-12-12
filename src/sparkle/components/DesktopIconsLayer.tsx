@@ -28,7 +28,6 @@ import {
   X,
 } from "@/sparkle/components/FluentRegularIcons";
 import {
-  Fluent3DArticlesIcon,
   Fluent3DCalculatorIcon,
   Fluent3DCameraIcon,
   Fluent3DClockIcon,
@@ -137,9 +136,6 @@ function renderAppIcon(item: DesktopIconItem, _sizePx: number) {
     r.startsWith("/favorites")
   ) {
     return <Fluent3DWatchIcon className={cls} />;
-  }
-  if (id === "app-feed" || r.startsWith("/news") || r.startsWith("/updates")) {
-    return <Fluent3DArticlesIcon className={cls} />;
   }
   if (id === "app-photos" || r.startsWith("/photos")) {
     return <Fluent3DPhotosIcon className={cls} />;
@@ -682,11 +678,6 @@ export const DesktopIconsLayer: React.FC<DesktopIconsLayerProps> = ({
         return;
       }
 
-      if (item.kind === "article") {
-        onLaunchRoute(`/news/${item.slug || ""}`);
-        return;
-      }
-
       // File handling
       const extLower = getFileExtension(item.name, item.fileExtension);
       if (
@@ -1118,29 +1109,6 @@ export const DesktopIconsLayer: React.FC<DesktopIconsLayerProps> = ({
           className="rounded-[8px] bg-gradient-to-br from-[#fef08a] to-[#facc15] border border-amber-500/40 flex items-center justify-center shadow-sm"
         >
           <StickyNote className="w-1/2 h-1/2 text-amber-900" />
-        </div>
-      );
-    }
-
-    if (item.kind === "article") {
-      return item.coverImage ? (
-        <div
-          style={{ width: iconPx, height: iconPx }}
-          className="rounded-[8px] overflow-hidden border border-white/25 shadow-sm bg-black/30"
-        >
-          <img
-            src={item.coverImage}
-            alt={item.name}
-            draggable={false}
-            className="w-full h-full object-cover pointer-events-none"
-          />
-        </div>
-      ) : (
-        <div
-          style={{ width: iconPx, height: iconPx }}
-          className="flex items-center justify-center shrink-0"
-        >
-          <Fluent3DArticlesIcon className="w-full h-full" />
         </div>
       );
     }

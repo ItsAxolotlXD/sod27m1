@@ -625,15 +625,15 @@ export const ReimaginedTopBar: React.FC<ReimaginedTopBarProps> = ({
         top: "0px",
         left: "0px",
         right: "0px",
-        backgroundColor: isLightMode ? "rgba(226, 233, 243, 0.3)" : "rgba(28, 30, 36, 0.3)",
+        backgroundColor: isLightMode ? "rgba(226, 233, 243, 0.76)" : "rgba(28, 30, 36, 0.80)",
         backdropFilter: "blur(36px) saturate(165%)",
         WebkitBackdropFilter: "blur(36px) saturate(165%)",
-        borderBottom: isLightMode
-          ? "1px solid rgba(0, 0, 0, 0.08)"
-          : "1px solid rgba(255, 255, 255, 0.12)",
+        border: "none",
+        outline: "none",
+        boxShadow: "none",
       }}
       onContextMenu={onContextMenu}
-      className={`fixed z-[9001] px-2.5 sm:px-3 grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2 select-none text-[#111827] dark:text-white ${
+      className={`fixed z-[9001] px-2.5 sm:px-3 grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2 border-0 outline-none select-none text-[#111827] dark:text-white ${
         isDesktopRevealed ? "" : "pointer-events-none"
       }`}
     >
@@ -682,9 +682,8 @@ export const ReimaginedTopBar: React.FC<ReimaginedTopBarProps> = ({
       <div ref={centerMenuRef} className="relative justify-self-center flex items-center">
         <div
           id="topbar-center-pill"
-          className={`h-[30px] rounded-full p-[2px] flex items-center border-0 outline-none transition-colors ${
-            isLightMode ? "bg-black/[0.07]" : "bg-white/[0.14]"
-          }`}
+          style={{ backgroundColor: "rgba(255, 255, 255, 0.6)" }}
+          className="h-[30px] rounded-full p-[2px] flex items-center border-0 outline-none transition-colors"
         >
           <button
             id="btn-topbar-center-search"
@@ -696,9 +695,7 @@ export const ReimaginedTopBar: React.FC<ReimaginedTopBarProps> = ({
             aria-label="Search here"
             aria-expanded={isSearchOpen}
             className={`h-full pl-3 pr-3.5 sm:min-w-[138px] md:min-w-[156px] justify-start rounded-l-full flex items-center gap-2 text-[12px] transition-colors cursor-pointer border-0 outline-none focus:outline-none focus-visible:outline-none bg-transparent shrink-0 ${
-              isSearchOpen
-                ? "text-[#111827] dark:text-white font-medium"
-                : "text-[#111827]/70 dark:text-white/80 hover:text-[#111827] dark:hover:text-white"
+              isSearchOpen ? "text-[#111827] font-medium" : "text-[#111827]/75 hover:text-[#111827]"
             }`}
           >
             <SearchSparkle24Regular

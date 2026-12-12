@@ -19,7 +19,6 @@ export interface DesktopIconItem {
     | "folder"
     | "channel"
     | "note"
-    | "article"
     | "setting"
     | "system-computer"
     | "system-recycle-trash";
@@ -53,7 +52,6 @@ export interface DesktopIconItem {
   coverImage?: string | undefined;
   noteId?: string | undefined;
   colorId?: string | undefined;
-  articleId?: string | undefined;
 }
 
 export interface DesktopGridMetrics {
@@ -451,10 +449,16 @@ const isHiddenLegacyDesktopShortcut = (item: DesktopIconItem): boolean => {
     item.id === "desk-seed-pc-settings" ||
     item.appId === "app-pc-settings" ||
     item.appId === "app-settings" ||
+    item.appId === "app-feed" ||
+    (item.kind as string) === "article" ||
     r === "/pc-settings" ||
     r.startsWith("/pc-settings/") ||
     r === "/settings" ||
-    r.startsWith("/settings/")
+    r.startsWith("/settings/") ||
+    r === "/news" ||
+    r.startsWith("/news/") ||
+    r === "/updates" ||
+    r.startsWith("/updates/")
   );
 };
 
@@ -1161,35 +1165,6 @@ function buildDesktopIconFromPayload(
       noteId: payload.noteId,
       colorId: payload.colorId,
       route: "/notes",
-      gridCol: placement.col,
-      gridRow: placement.row,
-      freeX: placement.freeX,
-      freeY: placement.freeY,
-      modifiedAt: Date.now(),
-    };
-  }
-
-  if (payload.kind === "article") {
-    const dup = existingIcons.find(
-      (it) => it.kind === "article" && it.articleId === payload.articleId,
-    );
-    if (dup) {
-      return {
-        ...dup,
-        gridCol: placement.col,
-        gridRow: placement.row,
-        freeX: placement.freeX,
-        freeY: placement.freeY,
-      };
-    }
-    return {
-      id: uid,
-      kind: "article",
-      name: payload.title,
-      articleId: payload.articleId,
-      slug: payload.slug,
-      coverImage: payload.coverImage,
-      route: `/news/${payload.slug}`,
       gridCol: placement.col,
       gridRow: placement.row,
       freeX: placement.freeX,

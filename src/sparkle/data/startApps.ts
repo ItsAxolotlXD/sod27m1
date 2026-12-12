@@ -40,13 +40,6 @@ export const START_APPS: readonly StartAppDef[] = [
     category: "Entertainment",
   },
   {
-    id: "app-feed",
-    label: "Feed",
-    route: "/news",
-    keywords: "feed news articles update blogs tin tuc",
-    category: "Entertainment",
-  },
-  {
     id: "app-photos",
     label: "Photos",
     route: "/photos",

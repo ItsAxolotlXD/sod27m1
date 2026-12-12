@@ -60,13 +60,6 @@ export type SodiumDragPayload =
       colorId?: string | undefined;
     }
   | {
-      kind: "article";
-      articleId: string;
-      slug: string;
-      title: string;
-      coverImage?: string | undefined;
-    }
-  | {
       kind: "setting";
       title: string;
       route: string;
@@ -98,10 +91,7 @@ export function setSodiumDragData(
       const label =
         payload.kind === "app"
           ? payload.label
-          : payload.kind === "setting" ||
-              payload.kind === "article" ||
-              payload.kind === "note" ||
-              payload.kind === "widget"
+          : payload.kind === "setting" || payload.kind === "note" || payload.kind === "widget"
             ? payload.title
             : payload.name;
       e.dataTransfer.setData("text/plain", label);

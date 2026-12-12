@@ -1094,31 +1094,6 @@ export const Feedback: React.FC<FeedbackProps> = ({ navigate, routeState }) => {
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6 pt-1">
                   <div className="space-y-2">
                     <div className="flex items-center gap-2.5">
-                      <Newspaper className="w-4 h-4 shrink-0 opacity-85" />
-                      <h3 style={{ color: palette.text }} className="text-[13.5px] font-semibold">
-                        Read the latest Sodium Insider news
-                      </h3>
-                    </div>
-                    <p
-                      style={{ color: palette.textMuted }}
-                      className="text-[12.5px] leading-relaxed"
-                    >
-                      Keep up with recent build announcements, feature updates, and other Insider
-                      content.
-                    </p>
-                    <button
-                      type="button"
-                      onClick={() => navigate?.("/news")}
-                      style={{ color: palette.accentLink }}
-                      className="inline-flex items-center gap-1.5 text-[12.5px] font-medium bg-transparent border-none p-0 cursor-pointer hover:underline"
-                    >
-                      <span>Go to Feed</span>
-                      <ExternalLink className="w-3.5 h-3.5" />
-                    </button>
-                  </div>
-
-                  <div className="space-y-2">
-                    <div className="flex items-center gap-2.5">
                       <Headphones className="w-4 h-4 shrink-0 opacity-85" />
                       <h3 style={{ color: palette.text }} className="text-[13.5px] font-semibold">
                         Learn how to get help with Sodium

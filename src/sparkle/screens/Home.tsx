@@ -3,7 +3,6 @@ import { HeroCarousel } from "../components/HeroCarousel";
 import { OnAirSlider } from "../components/OnAirSlider";
 import { FarewellAnnouncement } from "../components/FarewellAnnouncement";
 import { CategoryIcon } from "../components/CategoryIcon";
-import { NEWS_DATA } from "../data/news";
 import { Channel } from "../types";
 import {
   Shield,
@@ -14,7 +13,7 @@ import {
   Compass,
   Layers,
 } from "@/sparkle/components/FluentRegularIcons";
-import { FluentHomeIcon, FluentLiveTvIcon, FluentNewsIcon } from "../components/FluentIcons";
+import { FluentHomeIcon, FluentLiveTvIcon } from "../components/FluentIcons";
 import { SequentialSection } from "../components/SequentialSection";
 import { useSettings } from "../hooks/useSettings";
 import { SpinningRing } from "../components/SpinningRing";
@@ -44,14 +43,6 @@ const APP_PAGES = [
     route: "/live-tv",
     icon: FluentLiveTvIcon,
     keywords: "watch live tv vtv htv vtc broadcasting",
-  },
-  {
-    id: "page-news",
-    title: "Feed",
-    desc: "Release notes, changelogs, broadcasting technology & articles",
-    route: "/news",
-    icon: FluentNewsIcon,
-    keywords: "feed update blogs articles news announcements updates changelogs",
   },
   {
     id: "page-test",

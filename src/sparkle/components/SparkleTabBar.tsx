@@ -26,7 +26,6 @@ import {
   FluentHomeIcon,
   FluentWatchIcon,
   FluentLiveTvIcon,
-  FluentNewsIcon,
   FluentNotesIcon,
   FluentPhotosIcon,
   FluentGalleryIcon,
@@ -44,7 +43,6 @@ import {
   FluentClockIcon,
 } from "./FluentIcons";
 import {
-  Fluent3DArticlesIcon,
   Fluent3DWatchPreviewIcon,
   Fluent3DPhotosIcon,
   Fluent3DGalleryIcon,
@@ -282,9 +280,6 @@ export const TabIcon: React.FC<{
 
   if (route === "/" || route === "/home" || route === "/home-preview") {
     return <FluentHomeIcon className={`${iconClass} text-black dark:text-white`} />;
-  }
-  if (route.startsWith("/news") || route.startsWith("/article") || route.startsWith("/updates")) {
-    return <FluentNewsIcon className={`${iconClass} text-black dark:text-white`} />;
   }
   if (route.startsWith("/live-tv") || route.startsWith("/watch")) {
     return useFluent3DForContent ? (

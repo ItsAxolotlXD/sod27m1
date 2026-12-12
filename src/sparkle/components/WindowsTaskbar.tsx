@@ -70,6 +70,7 @@ import {
 } from "@/sparkle/components/FluentRegularIcons";
 import { WindowsContextMenu } from "./WindowsContextMenu";
 import { TaskViewSwitcher, type VirtualDesktop } from "./TaskViewSwitcher";
+import { CharmsBar } from "./CharmsBar";
 import {
   contextMenuMotionProps,
   contextMenuUpMotionProps,
@@ -94,7 +95,6 @@ import { type AppWindowState } from "./WindowFrame";
 import {
   Fluent3DWatchIcon,
   Fluent3DWatchPreviewIcon,
-  Fluent3DArticlesIcon,
   Fluent3DGalleryIcon,
   Fluent3DNotesIcon,
   Fluent3DSettingsIcon,
@@ -113,7 +113,6 @@ import {
 } from "./Fluent3DIcons";
 import { FluentHomeIcon, FluentSearchIcon } from "./FluentIcons";
 import { FluentEmojiText } from "./FluentEmoji";
-import { NEWS_DATA } from "../data/news";
 import { Channel } from "../types";
 import { DEFAULT_GALLERY_ITEMS, galleryDB, GalleryMediaItem } from "../services/galleryStorage";
 import { showAppToast } from "../utils/toast";
@@ -1494,10 +1493,10 @@ export const WindowsTaskbar: React.FC<WindowsTaskbarProps> = ({
   const getDockTooltipLayout = useCallback(
     (baseLeft: number, baseTop: number, rawScale = 1) => {
       const effectiveIconScale = isDockMagnificationEnabled && rawScale > 1.005 ? rawScale : 1;
-      const effectiveScale = effectiveIconScale > 1.005 ? 1 + (effectiveIconScale - 1) * 0.35 : 1;
+      const effectiveScale = effectiveIconScale > 1.005 ? 1 + (effectiveIconScale - 1) * 0.15 : 1;
       const baseSize = taskbarScale === "small" ? 34 : taskbarScale === "large" ? 46 : 40;
       const extraOffset =
-        effectiveIconScale > 1.005 ? (effectiveIconScale - 1) * baseSize * 1.25 : 0;
+        effectiveIconScale > 1.005 ? (effectiveIconScale - 1) * baseSize * 1.22 : 0;
       const edgePad = Math.round(48 * effectiveScale);
       const winWidth = typeof window !== "undefined" ? window.innerWidth : 1200;
       const winHeight = typeof window !== "undefined" ? window.innerHeight : 800;
@@ -2115,15 +2114,6 @@ export const WindowsTaskbar: React.FC<WindowsTaskbarProps> = ({
         onSelect: () => onLaunchRoute("/live-tv"),
       },
       {
-        id: "page-news",
-        title: "Feed",
-        subtitle: "Open",
-        startAppId: "app-feed",
-        keywords: "tin tức bài viết news articles feed update blogs changelog cập nhật",
-        type: "page",
-        onSelect: () => onLaunchRoute("/news"),
-      },
-      {
         id: "page-channels",
         title: "Channels",
         subtitle: "Open",
@@ -2488,17 +2478,6 @@ export const WindowsTaskbar: React.FC<WindowsTaskbarProps> = ({
           onSelectChannel(ch);
           onLaunchRoute(`/live-tv?channel=${ch.slug}`);
         },
-      });
-    });
-
-    NEWS_DATA.forEach((art) => {
-      aspects.push({
-        id: `article-${art.id}`,
-        title: art.title,
-        subtitle: "Sodium News",
-        keywords: `${art.category} ${art.excerpt || ""}`,
-        type: "news",
-        onSelect: () => onLaunchRoute(`/article/${art.id}`),
       });
     });
 
@@ -3412,19 +3391,6 @@ export const WindowsTaskbar: React.FC<WindowsTaskbarProps> = ({
       );
     }
     if (
-      q.includes("news") ||
-      q.includes("article") ||
-      q.includes("thời sự") ||
-      q.includes("tin tức") ||
-      q.includes("feed")
-    ) {
-      return (
-        <div className="w-8.5 h-8.5 flex items-center justify-center shrink-0">
-          <Fluent3DArticlesIcon className="w-7 h-7 drop-shadow-sm" />
-        </div>
-      );
-    }
-    if (
       q.includes("photo") ||
       q.includes("gallery") ||
       q.includes("image") ||
@@ -3628,14 +3594,6 @@ export const WindowsTaskbar: React.FC<WindowsTaskbarProps> = ({
       return (
         <div className="w-8.5 h-8.5 flex items-center justify-center shrink-0">
           <Fluent3DSettingsIcon className="w-7 h-7 drop-shadow-sm" />
-        </div>
-      );
-    }
-
-    if (item.type === "news") {
-      return (
-        <div className="w-8.5 h-8.5 flex items-center justify-center shrink-0">
-          <Fluent3DArticlesIcon className="w-7 h-7 drop-shadow-sm" />
         </div>
       );
     }
@@ -5104,7 +5062,6 @@ export const WindowsTaskbar: React.FC<WindowsTaskbarProps> = ({
                                             { route: string; appId?: string }
                                           > = {
                                             "page-watch": { route: "/live-tv", appId: "app-watch" },
-                                            "page-news": { route: "/news", appId: "app-feed" },
                                             "page-channels": {
                                               route: "/channels",
                                               appId: "app-channels",
@@ -5239,19 +5196,6 @@ export const WindowsTaskbar: React.FC<WindowsTaskbarProps> = ({
                                               logo: ch?.logo || matchedChannelLogo,
                                               category: ch?.category,
                                             };
-                                          }
-                                          if (item.id.startsWith("article-")) {
-                                            const artId = item.id.slice("article-".length);
-                                            const art = NEWS_DATA.find((a) => a.id === artId);
-                                            if (art) {
-                                              return {
-                                                kind: "article",
-                                                articleId: art.id,
-                                                slug: art.slug,
-                                                title: art.title.replace(/^#\s*/, ""),
-                                                coverImage: art.coverImage,
-                                              };
-                                            }
                                           }
                                           if (item.id.startsWith("note-")) {
                                             const noteId = item.id.slice("note-".length);
@@ -5874,8 +5818,8 @@ export const WindowsTaskbar: React.FC<WindowsTaskbarProps> = ({
             {/* Mobile order: Start in the middle between Search and Task view */}
             {isMobileMode && startButtonEl}
 
-            {/* Task View / Open Windows Button (Windows 11 split dual-pane style) */}
-            {showTaskView && (
+            {/* Task View / Open Windows Button (hidden on bottom dockbar in Reimagined Dockbar) */}
+            {showTaskView && !isReimaginedDockbar && (
               <motion.div
                 layout={animateDock ? "position" : false}
                 transition={{ layout: taskbarLayoutTransition }}
@@ -5923,49 +5867,51 @@ export const WindowsTaskbar: React.FC<WindowsTaskbarProps> = ({
               </motion.div>
             )}
 
-            {/* Direct Command placed next to Task View with a divider separating pinned apps in Reimagined Dockbar */}
-            {!isMobileMode && isReimaginedDockbar && showDirectCommand && (
+            {/* Direct Command and divider separating pinned apps in Reimagined Dockbar */}
+            {!isMobileMode && isReimaginedDockbar && (
               <>
-                <motion.button
-                  id="btn-taskbar-direct-command"
-                  type="button"
-                  data-dock-mag-item="true"
-                  layout={animateDock ? "position" : false}
-                  transition={{ layout: taskbarLayoutTransition }}
-                  onClick={() => {
-                    onCloseStartMenu();
-                    setIsSearchOpen(false);
-                    setIsQuickSettingsOpen(false);
-                    setIsNotificationCenterOpen(false);
-                    setIsTrayOverflowOpen(false);
-                    setIsTaskViewOpen(false);
-                    onToggleDirectCommand();
-                  }}
-                  onMouseEnter={(e) => showTooltip("Direct Command", e)}
-                  onMouseLeave={() => setHoverTooltip(null)}
-                  aria-label="Direct Command"
-                  aria-expanded={isDirectCommandOpen}
-                  className={`taskbar-press-btn ${btnSizeClass} rounded-[6px] flex items-center justify-center shrink-0 transition-colors duration-150 cursor-pointer border-none ${
-                    isDirectCommandOpen
-                      ? "bg-black/10 dark:bg-white/[0.14]"
-                      : isDockMagnificationEnabled
-                        ? "bg-transparent"
-                        : "hover:bg-black/[0.06] dark:hover:bg-white/[0.08]"
-                  }`}
-                >
-                  <span className="taskbar-press-icon inline-flex items-center justify-center">
-                    <img
-                      src="/assets/aistudio/direct_command_6240d59d.png"
-                      alt="Direct Command"
-                      draggable={false}
-                      className={`${appIconSizeClass} object-contain select-none pointer-events-none`}
-                    />
-                  </span>
-                </motion.button>
+                {showDirectCommand && (
+                  <motion.button
+                    id="btn-taskbar-direct-command"
+                    type="button"
+                    data-dock-mag-item="true"
+                    layout={animateDock ? "position" : false}
+                    transition={{ layout: taskbarLayoutTransition }}
+                    onClick={() => {
+                      onCloseStartMenu();
+                      setIsSearchOpen(false);
+                      setIsQuickSettingsOpen(false);
+                      setIsNotificationCenterOpen(false);
+                      setIsTrayOverflowOpen(false);
+                      setIsTaskViewOpen(false);
+                      onToggleDirectCommand();
+                    }}
+                    onMouseEnter={(e) => showTooltip("Direct Command", e)}
+                    onMouseLeave={() => setHoverTooltip(null)}
+                    aria-label="Direct Command"
+                    aria-expanded={isDirectCommandOpen}
+                    className={`taskbar-press-btn ${btnSizeClass} rounded-[6px] flex items-center justify-center shrink-0 transition-colors duration-150 cursor-pointer border-none ${
+                      isDirectCommandOpen
+                        ? "bg-black/10 dark:bg-white/[0.14]"
+                        : isDockMagnificationEnabled
+                          ? "bg-transparent"
+                          : "hover:bg-black/[0.06] dark:hover:bg-white/[0.08]"
+                    }`}
+                  >
+                    <span className="taskbar-press-icon inline-flex items-center justify-center">
+                      <img
+                        src="/assets/aistudio/direct_command_6240d59d.png"
+                        alt="Direct Command"
+                        draggable={false}
+                        className={`${appIconSizeClass} object-contain select-none pointer-events-none`}
+                      />
+                    </span>
+                  </motion.button>
+                )}
                 <div
                   data-dock-divider="true"
                   aria-hidden="true"
-                  className="w-[1px] h-[22px] mx-1 rounded-full bg-black/[0.35] dark:bg-white/[0.65] shrink-0"
+                  className="w-[1px] h-[22px] mx-1 rounded-full bg-black dark:bg-white/90 shrink-0"
                 />
               </>
             )}
@@ -7911,10 +7857,19 @@ export const WindowsTaskbar: React.FC<WindowsTaskbarProps> = ({
                     key="taskbar-hover-tooltip"
                     role="tooltip"
                     data-tooltip-scale={tooltipLayout.effectiveScale.toFixed(3)}
-                    initial={{ opacity: 0 }}
+                    data-tooltip-fade={isDockMagnificationEnabled ? "false" : "true"}
+                    initial={isDockMagnificationEnabled ? false : { opacity: 0 }}
                     animate={{ opacity: 1 }}
-                    exit={{ opacity: 0 }}
-                    transition={{ duration: 0.18, ease: "easeOut" }}
+                    exit={
+                      isDockMagnificationEnabled
+                        ? { opacity: 0, transition: { duration: 0 } }
+                        : { opacity: 0 }
+                    }
+                    transition={
+                      isDockMagnificationEnabled
+                        ? { duration: 0 }
+                        : { duration: 0.18, ease: "easeOut" }
+                    }
                     style={{
                       position: "fixed",
                       bottom: tooltipLayout.bottom,
@@ -8314,6 +8269,67 @@ export const WindowsTaskbar: React.FC<WindowsTaskbarProps> = ({
         taskbarBottomGap={effectiveTaskbarBottom}
         isTaskbarFloating={isFloating}
       />
+
+      {!isMobileMode && (
+        <CharmsBar
+          isEnabled={settings.charmsBar !== false}
+          isDesktopRevealed={isDesktopRevealed}
+          isLightMode={isLightMode}
+          spatialGlass={settings.spatialGlass !== false}
+          animateDockFlyouts={animateDockFlyouts}
+          isReimaginedDockbar={isReimaginedDockbar}
+          onOpenMissionControls={() => {
+            onCloseStartMenu();
+            onCloseDirectCommand();
+            setIsWidgetsOpen(false);
+            setIsSearchOpen(false);
+            setIsQuickSettingsOpen(false);
+            setIsNotificationCenterOpen(false);
+            setIsTrayOverflowOpen(false);
+            setHoverTooltip(null);
+            setIsTaskViewOpen(true);
+          }}
+          onOpenBegin={() => {
+            onCloseDirectCommand();
+            setIsWidgetsOpen(false);
+            setIsSearchOpen(false);
+            setIsQuickSettingsOpen(false);
+            setIsNotificationCenterOpen(false);
+            setIsTrayOverflowOpen(false);
+            setIsTaskViewOpen(false);
+            setHoverTooltip(null);
+            if (!isStartMenuOpen) {
+              onToggleStartMenu();
+            }
+          }}
+          onOpenSearch={() => {
+            searchMorphOriginRef.current = null;
+            setSearchMorphOrigin(null);
+            setIsSearchMorphAnimating(false);
+            onCloseStartMenu();
+            onCloseDirectCommand();
+            setIsWidgetsOpen(false);
+            setIsQuickSettingsOpen(false);
+            setIsNotificationCenterOpen(false);
+            setIsTrayOverflowOpen(false);
+            setIsTaskViewOpen(false);
+            setHoverTooltip(null);
+            setIsSearchOpen(true);
+          }}
+          onOpenSettings={() => {
+            onCloseStartMenu();
+            onCloseDirectCommand();
+            setIsWidgetsOpen(false);
+            setIsSearchOpen(false);
+            setIsQuickSettingsOpen(false);
+            setIsNotificationCenterOpen(false);
+            setIsTrayOverflowOpen(false);
+            setIsTaskViewOpen(false);
+            setHoverTooltip(null);
+            onLaunchRoute("/project-odion");
+          }}
+        />
+      )}
     </>
   );
 };

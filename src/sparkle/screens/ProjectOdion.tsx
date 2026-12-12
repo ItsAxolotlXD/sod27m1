@@ -36,6 +36,7 @@ import {
   MousePointerClick,
   Paintbrush,
   PanelBottom,
+  PanelRight,
   Pause,
   Plane,
   Play,
@@ -3705,6 +3706,33 @@ export const ProjectOdion: React.FC<ProjectOdionProps> = ({ navigate, routeState
               onToggle={() => updateSetting("spatialGlass", settings.spatialGlass === false)}
             />
           </div>
+
+          <div
+            data-odion-block="true"
+            data-odion-setting="accessibility-charms-bar"
+            style={borderlessBlockStyle}
+            className={`rounded-[8px] px-4 py-3.5 flex items-center justify-between gap-4 border-0 outline-none transition-shadow ${
+              highlightedSettingKey === "accessibility-charms-bar"
+                ? "ring-2 ring-[#0067b8] dark:ring-[#4cc2ff]"
+                : ""
+            }`}
+          >
+            <div className="flex items-center gap-3 min-w-0">
+              <PanelRight className="w-[18px] h-[18px] text-black dark:text-white shrink-0" />
+              <div className="min-w-0">
+                <div className="text-[13.5px] font-medium">Charms bar</div>
+                <div style={{ color: palette.textMuted }} className="text-[12px]">
+                  Show the right-edge Charms bar when hovering the right edge or top/bottom-right
+                  corners
+                </div>
+              </div>
+            </div>
+            <WinUIToggleSwitch
+              checked={settings.charmsBar !== false}
+              label="Charms bar"
+              onToggle={() => updateSetting("charmsBar", settings.charmsBar === false)}
+            />
+          </div>
         </section>
 
         {/* Block Title 2: Search */}
@@ -4363,25 +4391,7 @@ export const ProjectOdion: React.FC<ProjectOdionProps> = ({ navigate, routeState
         >
           <button
             type="button"
-            onClick={() => navigate("/updates")}
-            className="w-full px-4 py-3 flex items-center justify-between gap-3 hover:bg-black/[0.03] dark:hover:bg-white/[0.06] transition-colors cursor-pointer border-none bg-transparent text-left"
-          >
-            <div className="flex items-center gap-3 min-w-0">
-              <Info className="w-[18px] h-[18px] text-black dark:text-white shrink-0" />
-              <div className="min-w-0">
-                <div className="text-[13.5px] font-medium">Release changelog & updates</div>
-                <div style={{ color: palette.textMuted }} className="text-[12px]">
-                  Review changes included in Build 27001 and Sodium 27 Milestone 1
-                </div>
-              </div>
-            </div>
-            <ExternalLink className="w-4 h-4 text-black/65 dark:text-white/65 shrink-0" />
-          </button>
-
-          <button
-            type="button"
             onClick={() => selectPage("system")}
-            style={{ borderTop: `0.5px solid ${palette.divider}` }}
             className="w-full px-4 py-3 flex items-center justify-between gap-3 hover:bg-black/[0.03] dark:hover:bg-white/[0.06] transition-colors cursor-pointer border-none bg-transparent text-left"
           >
             <div className="flex items-center gap-3 min-w-0">

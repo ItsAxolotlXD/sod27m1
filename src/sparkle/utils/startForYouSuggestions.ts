@@ -1,6 +1,5 @@
 import type { Channel } from "../types";
 import { STICKY_COLORS, type NoteItem } from "../context/NotesContext";
-import { NEWS_DATA } from "../data/news";
 import {
   DEFAULT_GALLERY_ITEMS,
   type GalleryFolder,
@@ -18,16 +17,7 @@ import {
 } from "./fileAssociations";
 
 export type StartForYouKind =
-  | "channel"
-  | "note"
-  | "folder"
-  | "html"
-  | "imported"
-  | "app"
-  | "screenbox"
-  | "gallery"
-  | "article"
-  | "setting";
+  "channel" | "note" | "folder" | "html" | "imported" | "app" | "screenbox" | "gallery" | "setting";
 
 export type PcSettingCategoryId =
   | "home"
@@ -650,28 +640,7 @@ export function buildStartForYouSuggestions({
   }));
   if (galleryCandidates.length > 0) pools.push(galleryCandidates);
 
-  // 9. Random article in Feed
-  const articleCandidates = shuffleArray(NEWS_DATA).map<StartForYouItem>((article) => ({
-    id: `fy-art-${article.id}`,
-    kind: "article",
-    title: article.title.replace(/^#\s*/, ""),
-    subtitle: `Feed · ${article.category || article.publishedAt}`,
-    ...(article.coverImage ? { imageUrl: article.coverImage, isContainImage: false } : {}),
-    dragPayload: {
-      kind: "article",
-      articleId: article.id,
-      slug: article.slug,
-      title: article.title.replace(/^#\s*/, ""),
-      coverImage: article.coverImage,
-    },
-    onSelect: () => {
-      onLaunchRoute(`/news/${article.slug}`);
-      onClose();
-    },
-  }));
-  if (articleCandidates.length > 0) pools.push(articleCandidates);
-
-  // 10. Suggested settings in PC Settings
+  // 9. Suggested settings in PC Settings
   const settingCandidates = shuffleArray(SUGGESTED_PC_SETTINGS).map<StartForYouItem>((setting) => ({
     id: `fy-set-${setting.category}`,
     kind: "setting",

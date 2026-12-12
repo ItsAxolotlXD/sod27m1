@@ -14,10 +14,8 @@ import { UnderConstructionModal } from "./components/UnderConstructionModal";
 import { UnsavedSettingsModal } from "./components/UnsavedSettingsModal";
 import { UnsavedNoteModal } from "./components/UnsavedNoteModal";
 import { HelpModal } from "./components/HelpModal";
-import { NewsSummaryModal } from "./components/NewsSummaryModal";
 import { FindWordsBar } from "./components/FindWordsBar";
 import { AddStreamModal } from "./components/AddStreamModal";
-import { TextToSpeechPlayer } from "./components/TextToSpeechPlayer";
 import { SplashScreen } from "./components/SplashScreen";
 import { SparkleOOBE } from "./components/SparkleOOBE";
 import { WindowsBootScreen } from "./components/WindowsBootScreen";
@@ -38,8 +36,6 @@ const LiveTV = React.lazy(() => import("./screens/LiveTV").then((m) => ({ defaul
 const TestChannels = React.lazy(() =>
   import("./screens/TestChannels").then((m) => ({ default: m.TestChannels })),
 );
-const News = React.lazy(() => import("./screens/News").then((m) => ({ default: m.News })));
-const Article = React.lazy(() => import("./screens/Article").then((m) => ({ default: m.Article })));
 const Channels = React.lazy(() =>
   import("./screens/Channels").then((m) => ({ default: m.Channels })),
 );
@@ -93,10 +89,12 @@ const TaskManager = React.lazy(() =>
   import("./screens/TaskManager").then((m) => ({ default: m.TaskManager })),
 );
 const Sodver = React.lazy(() => import("./screens/Sodver").then((m) => ({ default: m.Sodver })));
+const AddWidgets = React.lazy(() =>
+  import("./screens/AddWidgets").then((m) => ({ default: m.AddWidgets })),
+);
 import { taskManagerStore } from "./services/taskManagerStore";
 import { CHANNELS_DATA } from "./data/channels";
-import { NEWS_DATA } from "./data/news";
-import { Channel, NewsArticle } from "./types";
+import { Channel } from "./types";
 import {
   useSettings,
   getTaskbarThicknessPx,
@@ -149,12 +147,6 @@ export function getRouteTitle(route: string, channel?: Channel): string {
   if (route.startsWith("/live-tv") || route.startsWith("/watch")) {
     return channel?.name ? channel.name : "Watch";
   }
-  if (route.startsWith("/news") || route.startsWith("/updates")) return "Feed";
-  if (route.startsWith("/article/")) {
-    const slug = route.replace("/article/", "");
-    const found = NEWS_DATA.find((n) => n.slug === slug);
-    return found ? found.title.replace(/^#\s*/, "") : "Article";
-  }
   if (route.startsWith("/photos")) return "Photos";
   if (route.startsWith("/gallery")) return "Photos (Legacy)";
   if (route.startsWith("/notes") || route.startsWith("/write")) return "Notes";
@@ -183,6 +175,7 @@ export function getRouteTitle(route: string, channel?: Channel): string {
   if (route.startsWith("/search")) return "Search";
   if (route.startsWith("/about")) return "About";
   if (route.startsWith("/sodver")) return "About Sodium";
+  if (route.startsWith("/add-widgets")) return "Add widgets";
   if (route.startsWith("/auth") || route.startsWith("/reset-password")) return "Account";
   const clean = route.replace(/^\//, "").split(/[/?#]/)[0];
   return clean ? clean.charAt(0).toUpperCase() + clean.slice(1) : "Home";
@@ -305,6 +298,8 @@ export default function App() {
   });
   const tabsRef = useRef<AppTab[]>(tabs);
   tabsRef.current = tabs;
+  const activeTabIdRef = useRef<string>(activeTabId);
+  activeTabIdRef.current = activeTabId;
 
   // Virtual Desktops (Windows 11 style)
   const [virtualDesktops, setVirtualDesktops] = useState<VirtualDesktop[]>([
@@ -356,6 +351,8 @@ export default function App() {
   const [desktopSnapToGrid, setDesktopSnapToGrid] = useState<boolean>(() => loadSnapToGrid());
   const [isDesktopRefreshing, setIsDesktopRefreshing] = useState(false);
   const [windowStates, setWindowStates] = useState<Record<string, AppWindowState>>({});
+  const windowStatesRef = useRef<Record<string, AppWindowState>>(windowStates);
+  windowStatesRef.current = windowStates;
   const fallbackDesktopId = virtualDesktops[0]?.id || "desktop-1";
   const hasMaximizedWindow =
     isWindowsMode &&
@@ -520,6 +517,24 @@ export default function App() {
           y: smY,
           width: smW,
           height: smH,
+          isMinimized: false,
+          isMaximized: false,
+          zIndex,
+        };
+      }
+      const isAddWidgetsRoute = Boolean(
+        routePath && (routePath === "/add-widgets" || routePath.startsWith("/add-widgets/")),
+      );
+      if (isAddWidgetsRoute) {
+        const awW = Math.min(920, Math.max(540, availW - 48));
+        const awH = Math.min(620, Math.max(420, availH - 48));
+        const awX = Math.max(minX, Math.round(minX + (availW - awW) / 2));
+        const awY = Math.max(minY, Math.round(minY + (availH - awH) / 2));
+        return {
+          x: awX,
+          y: awY,
+          width: awW,
+          height: awH,
           isMinimized: false,
           isMaximized: false,
           zIndex,
@@ -991,10 +1006,6 @@ export default function App() {
   const [isSpotlightOpen, setIsSpotlightOpen] = useState(false);
   const [isCustomStreamModalOpen, setIsCustomStreamModalOpen] = useState(false);
   const [isHelpModalOpen, setIsHelpModalOpen] = useState(false);
-  const [isNewsSummaryOpen, setIsNewsSummaryOpen] = useState(false);
-  const [summarizeArticle, setSummarizeArticle] = useState<NewsArticle>(NEWS_DATA[0]);
-  const [isTtsOpen, setIsTtsOpen] = useState(false);
-  const [ttsArticle, setTtsArticle] = useState<NewsArticle>(NEWS_DATA[0]);
   const [isFindWordsOpen, setIsFindWordsOpen] = useState(false);
   const [isAddStreamOpen, setIsAddStreamOpen] = useState(false);
   const [isUpdating, setIsUpdating] = useState(false);
@@ -1306,8 +1317,23 @@ export default function App() {
       const currentTabs = tabsRef.current;
       const targetTab = currentTabs.find((t) => t.id === tabId);
       const defaultDeskId = virtualDesktopsRef.current[0]?.id || "desktop-1";
+      const targetDesk = targetTab?.desktopId || defaultDeskId;
+      const wsMap = windowStatesRef.current;
+      const targetWs = wsMap[tabId];
+      const maxZ = (Object.values(wsMap) as AppWindowState[]).reduce(
+        (m, s) => Math.max(m, s?.zIndex || 20),
+        20,
+      );
+      if (
+        tabId === activeTabIdRef.current &&
+        targetDesk === activeDesktopIdRef.current &&
+        targetWs &&
+        !targetWs.isMinimized &&
+        targetWs.zIndex >= maxZ
+      ) {
+        return;
+      }
       if (targetTab) {
-        const targetDesk = targetTab.desktopId || defaultDeskId;
         if (targetDesk !== activeDesktopIdRef.current) {
           setActiveDesktopId(targetDesk);
         }
@@ -2402,12 +2428,6 @@ export default function App() {
       return <ProjectOdion navigate={activeNav} routeState={activeState} />;
     }
 
-    // Route matching for news detail: /news/:slug
-    if (activeRoute.startsWith("/news/")) {
-      const slug = activeRoute.replace("/news/", "");
-      return <Article slug={slug} navigate={activeNav} fontSize={articleFontSize} />;
-    }
-
     switch (activeRoute) {
       case "/":
       case "/home":
@@ -2442,18 +2462,6 @@ export default function App() {
             searchQuery={activeSearchQuery}
             onSearchChange={onActiveSearchChange}
             navigate={activeNav}
-            routeState={activeState}
-          />
-        );
-
-      case "/news":
-      case "/updates":
-        return (
-          <News
-            navigate={activeNav}
-            searchQuery={activeSearchQuery}
-            onSearchChange={onActiveSearchChange}
-            onOpenUpdate={() => setIsUpdating(true)}
             routeState={activeState}
           />
         );
@@ -2587,6 +2595,9 @@ export default function App() {
 
       case "/sodver":
         return <Sodver navigate={activeNav} onClose={onCloseWindow || (() => activeNav("/"))} />;
+
+      case "/add-widgets":
+        return <AddWidgets navigate={activeNav} />;
 
       default:
         return (
@@ -2745,14 +2756,6 @@ export default function App() {
                 currentChannel={currentChannel}
                 onOpenHelp={() => setIsHelpModalOpen(true)}
                 onOpenDiscord={() => setIsWelcomeModalOpen(true)}
-                onOpenSummarize={(art) => {
-                  setSummarizeArticle(art);
-                  setIsNewsSummaryOpen(true);
-                }}
-                onOpenTextToSpeech={(art) => {
-                  setTtsArticle(art);
-                  setIsTtsOpen(true);
-                }}
                 onOpenFindWords={() => setIsFindWordsOpen(true)}
                 onOpenAddStream={() => setIsAddStreamOpen(true)}
                 onImportChannels={handleImportPlaylist}
@@ -2917,16 +2920,14 @@ export default function App() {
                             ? "Search Favorites"
                             : winLowerRoute === "/test"
                               ? "Search Insider Flags"
-                              : winLowerRoute === "/news" || winLowerRoute === "/updates"
-                                ? "Search for articles"
-                                : winLowerRoute === "/gallery" ||
-                                    winLowerRoute.startsWith("/gallery/")
-                                  ? "Search for photos or files"
-                                  : winLowerRoute === "/" ||
-                                      winLowerRoute === "/home" ||
-                                      winLowerRoute === "/home-preview"
-                                    ? "Search Sodium guide"
-                                    : undefined;
+                              : winLowerRoute === "/gallery" ||
+                                  winLowerRoute.startsWith("/gallery/")
+                                ? "Search for photos or files"
+                                : winLowerRoute === "/" ||
+                                    winLowerRoute === "/home" ||
+                                    winLowerRoute === "/home-preview"
+                                  ? "Search Sodium guide"
+                                  : undefined;
                     return (
                       <WindowFrame
                         key={tab.id}
@@ -3013,14 +3014,6 @@ export default function App() {
                     onSelectChannel={setCurrentChannel}
                     onOpenHelp={() => setIsHelpModalOpen(true)}
                     onOpenDiscord={() => setIsWelcomeModalOpen(true)}
-                    onOpenSummarize={(art) => {
-                      setSummarizeArticle(art);
-                      setIsNewsSummaryOpen(true);
-                    }}
-                    onOpenTextToSpeech={(art) => {
-                      setTtsArticle(art);
-                      setIsTtsOpen(true);
-                    }}
                     onOpenFindWords={() => {
                       setIsFindWordsOpen(true);
                     }}
@@ -3047,8 +3040,6 @@ export default function App() {
                   className={`main-tab-page relative flex-1 w-full mx-auto rounded-tl-none md:rounded-tl-[10px] rounded-tr-none rounded-br-none rounded-bl-none overflow-hidden bg-[#f9f9f9] dark:bg-[#282c31] ${
                     currentRoute === "/" ||
                     currentRoute === "/home" ||
-                    currentRoute === "/news" ||
-                    currentRoute === "/updates" ||
                     isOfficeRoute ||
                     currentRoute === "/craftmine" ||
                     currentRoute === "/photopea" ||
@@ -3080,7 +3071,9 @@ export default function App() {
                     currentRoute === "/html-writer" ||
                     currentRoute.startsWith("/html-writer/") ||
                     currentRoute === "/file-explorer" ||
-                    currentRoute.startsWith("/file-explorer/")
+                    currentRoute.startsWith("/file-explorer/") ||
+                    currentRoute === "/add-widgets" ||
+                    currentRoute.startsWith("/add-widgets/")
                       ? "p-0 max-w-none pt-0"
                       : "px-4 sm:px-6 md:px-8 py-5 max-w-7xl"
                   } ${
@@ -3473,14 +3466,6 @@ export default function App() {
               onOpenSearch={handleOpenSearch}
               onOpenHelp={() => setIsHelpModalOpen(true)}
               onOpenDiscord={() => setIsWelcomeModalOpen(true)}
-              onOpenSummarize={(art) => {
-                setSummarizeArticle(art);
-                setIsNewsSummaryOpen(true);
-              }}
-              onOpenTextToSpeech={(art) => {
-                setTtsArticle(art);
-                setIsTtsOpen(true);
-              }}
               onOpenFindWords={() => {
                 setIsFindWordsOpen(true);
               }}
@@ -3538,21 +3523,7 @@ export default function App() {
           {/* Help Modal */}
           <HelpModal isOpen={isHelpModalOpen} onClose={() => setIsHelpModalOpen(false)} />
 
-          {/* News Summary Modal */}
-          <NewsSummaryModal
-            isOpen={isNewsSummaryOpen}
-            onClose={() => setIsNewsSummaryOpen(false)}
-            article={summarizeArticle}
-          />
-
-          {/* Text to Speech Floating Player */}
-          <TextToSpeechPlayer
-            isOpen={isTtsOpen}
-            onClose={() => setIsTtsOpen(false)}
-            article={ttsArticle}
-          />
-
-          {/* In-Article / News Word Finder */}
+          {/* In-Article / Word Finder */}
           <FindWordsBar isOpen={isFindWordsOpen} onClose={() => setIsFindWordsOpen(false)} />
 
           {/* Quick Add Stream Modal Dialog (Tên luồng, Địa chỉ luồng) */}

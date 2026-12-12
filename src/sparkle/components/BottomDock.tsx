@@ -5,7 +5,6 @@ import { Settings as SettingsIcon, LayoutGrid } from "@/sparkle/components/Fluen
 import {
   FluentHomeIcon,
   FluentLiveTvIcon,
-  FluentNewsIcon,
   FluentSearchIcon,
   FluentSettingsIcon,
   FLUENT_ICON_URLS,
@@ -13,7 +12,7 @@ import {
 import { useSettings } from "../hooks/useSettings";
 import { useNativeKeyboard } from "../context/NativeKeyboardContext";
 import { ToolsMenu } from "./ToolsMenu";
-import { Channel, NewsArticle } from "../types";
+import { Channel } from "../types";
 
 interface BottomDockProps {
   currentRoute: string;
@@ -21,8 +20,6 @@ interface BottomDockProps {
   onOpenSearch?: () => void;
   onOpenHelp?: () => void;
   onOpenDiscord?: () => void;
-  onOpenSummarize?: (article: NewsArticle) => void;
-  onOpenTextToSpeech?: (article: NewsArticle) => void;
   onOpenFindWords?: () => void;
   onOpenAddStream?: () => void;
   onImportChannels?: (channels: Channel[]) => void;
@@ -61,13 +58,6 @@ const DOCK_TABS: TabItem[] = [
     icon: FluentLiveTvIcon,
   },
   {
-    id: "dock-news",
-    label: "Feed",
-    route: "/news",
-    image: FLUENT_ICON_URLS.news,
-    icon: FluentNewsIcon,
-  },
-  {
     id: "dock-settings",
     label: "Preferences",
     route: "/project-odion",
@@ -96,8 +86,6 @@ export const BottomDock: React.FC<BottomDockProps> = ({
   onOpenSearch,
   onOpenHelp,
   onOpenDiscord,
-  onOpenSummarize,
-  onOpenTextToSpeech,
   onOpenFindWords,
   onOpenAddStream,
   onImportChannels,
@@ -497,14 +485,6 @@ export const BottomDock: React.FC<BottomDockProps> = ({
                 onOpenDiscord={() => {
                   setIsToolsOpen(false);
                   onOpenDiscord?.();
-                }}
-                onOpenSummarize={(article) => {
-                  setIsToolsOpen(false);
-                  onOpenSummarize?.(article);
-                }}
-                onOpenTextToSpeech={(article) => {
-                  setIsToolsOpen(false);
-                  onOpenTextToSpeech?.(article);
                 }}
                 onOpenOfficeTool={(tool) => {
                   setIsToolsOpen(false);

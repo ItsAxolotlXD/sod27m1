@@ -13,8 +13,7 @@ import {
 import { FluentSearchIcon } from "../components/FluentIcons";
 import { motion, AnimatePresence } from "motion/react";
 import { CHANNELS_DATA } from "../data/channels";
-import { NEWS_DATA } from "../data/news";
-import { Channel, NewsArticle } from "../types";
+import { Channel } from "../types";
 import { searchEpgSchedule, EpgSearchResultItem } from "../services/epgService";
 import { SpinningRing } from "../components/SpinningRing";
 import { useIsMobile } from "../hooks/useIsMobile";
@@ -40,7 +39,7 @@ export const ImmersiveSearch: React.FC<ImmersiveSearchProps> = ({
       return "";
     }
   });
-  const [activeTab, setActiveTab] = useState<"all" | "channels" | "epg" | "news">("all");
+  const [activeTab, setActiveTab] = useState<"all" | "channels" | "epg">("all");
   const [epgResults, setEpgResults] = useState<EpgSearchResultItem[]>([]);
   const [isSearchingEpg, setIsSearchingEpg] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -101,16 +100,6 @@ export const ImmersiveSearch: React.FC<ImmersiveSearchProps> = ({
     });
   }, [trimmed]);
 
-  const matchedNews = useMemo(() => {
-    if (!trimmed) return [];
-    return NEWS_DATA.filter((item) => {
-      const matchTitle = item.title.toLowerCase().includes(trimmed);
-      const matchCategory = item.category.toLowerCase().includes(trimmed);
-      const matchExcerpt = item.excerpt?.toLowerCase().includes(trimmed);
-      return matchTitle || matchCategory || matchExcerpt;
-    });
-  }, [trimmed]);
-
   // Real-time EPG Search across channels from epg.io.vn
   useEffect(() => {
     if (!trimmed || trimmed.length < 2) {
@@ -141,7 +130,7 @@ export const ImmersiveSearch: React.FC<ImmersiveSearchProps> = ({
     };
   }, [trimmed]);
 
-  const totalMatches = matchedChannels.length + matchedNews.length + epgResults.length;
+  const totalMatches = matchedChannels.length + epgResults.length;
 
   return (
     <div
@@ -258,17 +247,6 @@ export const ImmersiveSearch: React.FC<ImmersiveSearchProps> = ({
                 >
                   <Calendar className="w-3.5 h-3.5" />
                   <span>Lịch phát sóng ({epgResults.length})</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setActiveTab("news")}
-                  className={`px-3.5 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap transition-all cursor-pointer ${
-                    activeTab === "news"
-                      ? "bg-[#4cc2ff] text-white dark:text-black shadow-md"
-                      : "text-[#8A798C] hover:text-white dark:hover:text-white"
-                  }`}
-                >
-                  News ({matchedNews.length})
                 </button>
               </div>
             </div>
@@ -481,58 +459,6 @@ export const ImmersiveSearch: React.FC<ImmersiveSearchProps> = ({
                       )}
                     </div>
                   )}
-
-                {/* 3. Matched News */}
-                {(activeTab === "all" || activeTab === "news") && matchedNews.length > 0 && (
-                  <div className="space-y-3">
-                    <div className="flex items-center gap-2 text-sm font-bold text-[#E6005A]">
-                      <Newspaper className="w-4 h-4" />
-                      <span>NEWS & ARTICLES ({matchedNews.length})</span>
-                    </div>
-
-                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5 sm:gap-4">
-                      {matchedNews.map((news) => (
-                        <div
-                          key={news.id}
-                          draggable
-                          onDragStart={(e) =>
-                            setSodiumDragData(e, {
-                              kind: "article",
-                              articleId: news.id,
-                              slug: news.slug,
-                              title: news.title.replace(/^#\s*/, ""),
-                              coverImage: news.coverImage,
-                            })
-                          }
-                          onClick={() => navigate(`/news/${news.slug}`)}
-                          className="group p-3.5 rounded-2xl bg-white dark:bg-[#200d23] hover:bg-black/5 dark:hover:bg-[#2e1233] border border-black/10 dark:border-[#3b1540] hover:border-[#E6005A]/60 flex gap-3.5 cursor-pointer transition-all shadow-md"
-                        >
-                          <div className="w-24 h-20 sm:w-28 sm:h-22 rounded-xl overflow-hidden bg-black/5 dark:bg-[#1B0912] shrink-0 relative">
-                            <img
-                              src={news.coverImage}
-                              alt={news.title}
-                              referrerPolicy="no-referrer"
-                              className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
-                            />
-                            <span className="absolute bottom-1 left-1 px-1.5 py-0.5 text-[9px] font-semibold rounded-[2px] bg-black/75 text-white">
-                              {news.category}
-                            </span>
-                          </div>
-
-                          <div className="flex-1 min-w-0 flex flex-col justify-between">
-                            <h4 className="text-xs sm:text-sm font-bold text-[#111827] dark:text-white group-hover:text-[#E6005A] line-clamp-2 leading-snug transition-colors">
-                              {news.title}
-                            </h4>
-                            <div className="flex items-center gap-1.5 text-[10px] text-[#8A798C] mt-2">
-                              <Clock className="w-3 h-3 shrink-0" />
-                              <span>{news.publishedAt}</span>
-                            </div>
-                          </div>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-                )}
               </motion.div>
             )}
           </div>

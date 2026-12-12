@@ -417,9 +417,9 @@ export const DISCOVER_TOPICS: readonly DiscoverGuideTopic[] = [
           "File bug reports, propose UI refinements, attach diagnostic logs, and upvote community ideas—many Insider updates ship directly from Feedback Hub threads.",
       },
       {
-        title: "Sodium Update & Changelogs",
+        title: "Sodium Build Version & Info",
         description:
-          "Track every build milestone in Feed (/news & /updates) or check for cumulative updates inside Preferences.",
+          "Track every build milestone in About Sodium (/sodver) or check build details inside Preferences.",
       },
     ],
     steps: [
@@ -429,9 +429,8 @@ export const DISCOVER_TOPICS: readonly DiscoverGuideTopic[] = [
           "Open About Sodium (/sodver) to view your full Sodium 27 Milestone version string and copy build metadata.",
       },
       {
-        title: "Check Sodium Update & Feed",
-        detail:
-          "Read release highlights in Feed, or inspect build update history under Preferences -> About Sodium.",
+        title: "Review build details in Preferences",
+        detail: "Inspect build information and system settings under Preferences -> About Sodium.",
       },
       {
         title: "Submit Insider feedback",
@@ -1041,33 +1040,6 @@ export const DISCOVER_APPS_AZ: readonly DiscoverAppGuideItem[] = [
       "Type any keyword and click or press Enter on a result to launch it.",
     ],
     tips: ["Press Esc anytime to close the Search window or flyout."],
-  },
-  {
-    id: "app-guide-update-blogs",
-    startAppId: "app-feed",
-    name: "Feed",
-    category: "Web & Community",
-    route: "/news",
-    tagline: "Release announcements, Insider dispatches, and Changelog",
-    overview:
-      "Feed keeps you current on Sodium OS releases, WinUI 3 redesigns, broadcast engineering stories, and the full version Changelog.",
-    capabilities: [
-      {
-        title: "Category Channels",
-        description:
-          "Filter articles by All, Insider, Releases, Others, or inspect the chronological Changelog.",
-      },
-      {
-        title: "Clean Reader Typography",
-        description:
-          "Open full-length dispatches with adjustable article font size and distraction-free reading.",
-      },
-    ],
-    howToUse: [
-      "Open Feed from Begin and pick a category in the left sidebar.",
-      "Click any article card to read the full story or inspect build updates in Changelog.",
-    ],
-    tips: ["Use the sidebar search input to locate specific release notes or topics."],
   },
   {
     id: "app-guide-watch",

@@ -15,9 +15,8 @@ import {
   Mic,
   MicOff,
 } from "@/sparkle/components/FluentRegularIcons";
-import { FluentHomeIcon, FluentLiveTvIcon, FluentNewsIcon, FluentSearchIcon } from "./FluentIcons";
+import { FluentHomeIcon, FluentLiveTvIcon, FluentSearchIcon } from "./FluentIcons";
 import { CHANNELS_DATA } from "../data/channels";
-import { NEWS_DATA } from "../data/news";
 import { Channel } from "../types";
 import { CategoryIcon } from "./CategoryIcon";
 import { useSettings } from "../hooks/useSettings";
@@ -35,7 +34,6 @@ interface SpotlightModalProps {
 const CATEGORY_ITEMS = [
   { id: "cat-home", title: "Home", route: "/", icon: FluentHomeIcon, color: "#4cc2ff" },
   { id: "cat-livetv", title: "Watch", route: "/live-tv", icon: FluentLiveTvIcon, color: "#4cc2ff" },
-  { id: "cat-news", title: "Articles", route: "/news", icon: FluentNewsIcon, color: "#4cc2ff" },
   {
     id: "cat-settings",
     title: "Preferences",
@@ -168,18 +166,7 @@ export const SpotlightModal: React.FC<SpotlightModalProps> = ({
       )
     : [];
 
-  // 3. News matching
-  const matchedNews = settings.searchNews
-    ? NEWS_DATA.filter(
-        (n) =>
-          normalizedQuery &&
-          (n.title.toLowerCase().includes(normalizedQuery) ||
-            n.category.toLowerCase().includes(normalizedQuery) ||
-            n.tags?.some((t) => t.toLowerCase().includes(normalizedQuery))),
-      )
-    : [];
-
-  // 4. Settings shortcuts matching
+  // 3. Settings shortcuts matching
   const matchedSettings = settings.searchSettings
     ? SETTINGS_SHORTCUTS.filter(
         (s) =>
@@ -190,10 +177,7 @@ export const SpotlightModal: React.FC<SpotlightModalProps> = ({
     : [];
 
   const hasAnyResults =
-    matchedChannels.length > 0 ||
-    matchedCategories.length > 0 ||
-    matchedNews.length > 0 ||
-    matchedSettings.length > 0;
+    matchedChannels.length > 0 || matchedCategories.length > 0 || matchedSettings.length > 0;
 
   const shouldAnimateModal = !settings.reduceAllMotion && settings.animateModals;
 
@@ -652,48 +636,7 @@ export const SpotlightModal: React.FC<SpotlightModalProps> = ({
                       </div>
                     )}
 
-                    {/* 3. News */}
-                    {matchedNews.length > 0 && (
-                      <div className="space-y-1">
-                        <div className="px-2 py-1 text-[11px] font-semibold uppercase tracking-wider text-[#4cc2ff] flex items-center gap-1.5">
-                          <CategoryIcon className="w-4 h-4 shrink-0" />
-                          <span>Articles ({matchedNews.length})</span>
-                        </div>
-                        {matchedNews.map((n) => (
-                          <div
-                            key={n.id}
-                            draggable
-                            onDragStart={(e) =>
-                              setSodiumDragData(e, {
-                                kind: "article",
-                                articleId: n.id,
-                                slug: n.slug,
-                                title: n.title.replace(/^#\s*/, ""),
-                                coverImage: n.coverImage,
-                              })
-                            }
-                            onClick={() => {
-                              navigate(`/news/${n.slug}`);
-                              onClose();
-                            }}
-                            className="flex items-center gap-2.5 p-2 rounded-xl bg-[#F9F9F9] dark:bg-[#2B2B2B] hover:bg-[#F2F2F2] dark:hover:bg-[#343434] border border-black/[0.06] dark:border-white/[0.08] cursor-default transition-none"
-                          >
-                            <div className="w-10 h-7 rounded bg-black/10 dark:bg-black/40 overflow-hidden shrink-0">
-                              <img
-                                src={n.coverImage}
-                                alt={n.title}
-                                className="w-full h-full object-cover"
-                              />
-                            </div>
-                            <span className="text-xs text-[#111827] dark:text-white line-clamp-1 flex-1 font-medium">
-                              {n.title}
-                            </span>
-                          </div>
-                        ))}
-                      </div>
-                    )}
-
-                    {/* 4. Settings Shortcuts */}
+                    {/* 3. Settings Shortcuts */}
                     {matchedSettings.length > 0 && (
                       <div className="space-y-1">
                         <div className="px-2 py-1 text-[11px] font-semibold uppercase tracking-wider text-[#4cc2ff] flex items-center gap-1.5">

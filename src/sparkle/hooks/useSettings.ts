@@ -54,6 +54,7 @@ export interface SystemSettings {
   searchHistoryEnabled: boolean;
   reduceAllMotion: boolean;
   animateWindows: boolean;
+  animateWindowsVersion?: number;
   animateDock: boolean;
   animateDockFlyouts: boolean;
   animateContextualMenus: boolean;
@@ -115,6 +116,7 @@ export interface SystemSettings {
   dockbarMagnification: boolean;
   dockbarMagnificationScale: number;
   reimaginedDockbar: boolean;
+  charmsBar: boolean;
   dreamScene: boolean;
   dreamScenePaused: boolean;
   taskbarTaskView: boolean;
@@ -173,7 +175,8 @@ export const DEFAULT_SETTINGS: SystemSettings = {
   searchResultWeb: true,
   searchHistoryEnabled: true,
   reduceAllMotion: false,
-  animateWindows: true,
+  animateWindows: false,
+  animateWindowsVersion: 2,
   animateDock: true,
   animateDockFlyouts: true,
   animateContextualMenus: true,
@@ -236,6 +239,7 @@ export const DEFAULT_SETTINGS: SystemSettings = {
   dockbarMagnification: false,
   dockbarMagnificationScale: 1.5,
   reimaginedDockbar: false,
+  charmsBar: true,
   dreamScene: false,
   dreamScenePaused: false,
   taskbarTaskView: true,
@@ -387,7 +391,9 @@ export const getStoredSettings = (): SystemSettings => {
       const theme = isLatestThemeVersion ? (parsed.theme === "dark" ? "dark" : "light") : "light";
       const legacyReduceAllMotion = Boolean(parsed.reduceAllMotion);
       const animateWindows =
-        typeof parsed.animateWindows === "boolean" ? parsed.animateWindows : !legacyReduceAllMotion;
+        parsed.animateWindowsVersion === 2 && typeof parsed.animateWindows === "boolean"
+          ? parsed.animateWindows
+          : false;
       const animateDock =
         typeof parsed.animateDock === "boolean" ? parsed.animateDock : !legacyReduceAllMotion;
       const animateDockFlyouts =
@@ -413,6 +419,7 @@ export const getStoredSettings = (): SystemSettings => {
         ...parsed,
         reduceAllMotion,
         animateWindows,
+        animateWindowsVersion: 2,
         animateDock,
         animateDockFlyouts,
         animateContextualMenus,
@@ -1201,6 +1208,7 @@ export const updateGlobalSetting = <K extends keyof SystemSettings>(
     dynamicSidebarIconsVersion: 2,
     naturalLanguageSearchIndexVersion: 1,
     dynamicSearchPreviewsVersion: 1,
+    animateWindowsVersion: 2,
   };
   draftSettingsStore = { ...settingsStore };
   try {
@@ -1305,6 +1313,7 @@ export const updateMultipleSettings = (newSettings: Partial<SystemSettings>) => 
     dynamicSidebarIconsVersion: 2,
     naturalLanguageSearchIndexVersion: 1,
     dynamicSearchPreviewsVersion: 1,
+    animateWindowsVersion: 2,
   };
   draftSettingsStore = { ...settingsStore };
   try {
