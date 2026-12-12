@@ -47,6 +47,12 @@ const VIVE_FEATURE_DEFS: ViveFeatureDefinition[] = [
       "Smoothly magnifies Dockbar icons as you hover across them, similar to macOS Dock magnification.",
   },
   {
+    key: "boxedAppIcons",
+    name: "Boxed App Icons",
+    description:
+      "Give app icons in the Dockbar, Start menu, Search and Launchpad a rounded squircle background.",
+  },
+  {
     key: "dreamScene",
     name: "DreamScene",
     description:
@@ -69,6 +75,7 @@ const FALLBACK_RANDOM_IDS: Record<string, string> = {
   naturalLanguageSearchIndex: "64829150",
   dynamicSearchPreviews: "51937482",
   dockbarMagnification: "54021988",
+  boxedAppIcons: "71539426",
   dreamScene: "58291403",
   reimaginedDockbar: "67419283",
 };

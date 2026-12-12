@@ -983,6 +983,7 @@ interface WindowsWidgetsBoardProps {
   onSelectChannel: (channel: Channel) => void;
   taskbarBottomGap?: number;
   isTaskbarFloating?: boolean;
+  launchpad?: boolean;
 }
 
 export const WindowsWidgetsBoard: React.FC<WindowsWidgetsBoardProps> = ({
@@ -993,8 +994,9 @@ export const WindowsWidgetsBoard: React.FC<WindowsWidgetsBoardProps> = ({
   onSelectChannel,
   taskbarBottomGap = 0,
   isTaskbarFloating = false,
+  launchpad = false,
 }) => {
-  const { settings } = useSettings();
+  const { settings, updateSetting } = useSettings();
   const isLightMode = settings.theme === "light";
   const isMobileMode = Boolean(settings.mobileMode);
   const isReimaginedDockbar = !isMobileMode && Boolean(settings.reimaginedDockbar);
@@ -1137,7 +1139,7 @@ export const WindowsWidgetsBoard: React.FC<WindowsWidgetsBoardProps> = ({
 
   // Outside click & Escape handling
   useEffect(() => {
-    if (!isOpen) return;
+    if (!isOpen || launchpad) return;
     const handleMouseDown = (e: MouseEvent) => {
       const target = e.target as HTMLElement;
       if (
@@ -1171,7 +1173,7 @@ export const WindowsWidgetsBoard: React.FC<WindowsWidgetsBoardProps> = ({
       document.removeEventListener("mousedown", handleMouseDown);
       window.removeEventListener("keydown", handleKeyDown);
     };
-  }, [isOpen, isAddModalOpen, openMenuWidget, onClose, isMobileMode]);
+  }, [isOpen, isAddModalOpen, openMenuWidget, onClose, isMobileMode, launchpad]);
 
   const activeWeather = useMemo(() => {
     const selected =
@@ -1397,6 +1399,7 @@ export const WindowsWidgetsBoard: React.FC<WindowsWidgetsBoardProps> = ({
     !settings.reduceAllMotion && settings.animateControls !== false && settings.animateModals;
 
   const renderWidgetMenu = (id: WidgetId, isPreview = false) => {
+    if (launchpad) return null;
     if (isPreview) {
       return (
         <span className="w-7 h-7 rounded-[6px] flex items-center justify-center opacity-70 pointer-events-none shrink-0">
@@ -2431,6 +2434,86 @@ export const WindowsWidgetsBoard: React.FC<WindowsWidgetsBoardProps> = ({
         return null;
     }
   };
+
+  if (launchpad) {
+    const pinned = Array.isArray(settings.launchpadWidgets)
+      ? settings.launchpadWidgets.filter((id: string) =>
+          WIDGET_CATALOG.some((item) => item.id === id),
+        )
+      : [];
+    const toggleWidget = (id: WidgetId) => {
+      updateSetting(
+        "launchpadWidgets",
+        pinned.includes(id) ? pinned.filter((item: string) => item !== id) : [...pinned, id],
+      );
+    };
+    return (
+      <div className="flex w-full flex-col gap-5 text-[#111827] dark:text-white">
+        <div className="flex flex-wrap items-center justify-between gap-3 text-white">
+          <div>
+            <h2 className="text-xl font-semibold">Widgets</h2>
+            <p className="text-sm text-white/80">Pin your favorite widgets to Launchpad.</p>
+          </div>
+          <button
+            type="button"
+            onClick={() => setIsAddModalOpen((open) => !open)}
+            aria-expanded={isAddModalOpen}
+            className="rounded-lg bg-white/20 px-4 py-2 text-sm font-medium text-white hover:bg-white/30"
+          >
+            {isAddModalOpen ? "Done" : "Add widgets"}
+          </button>
+        </div>
+        {isAddModalOpen && (
+          <div
+            className="grid grid-cols-1 gap-2 rounded-xl bg-slate-900/80 p-3 sm:grid-cols-2 lg:grid-cols-3"
+            aria-label="Widget catalog"
+          >
+            {WIDGET_CATALOG.map((item) => (
+              <button
+                key={item.id}
+                type="button"
+                aria-pressed={pinned.includes(item.id)}
+                onClick={() => toggleWidget(item.id)}
+                className="flex items-center justify-between gap-3 rounded-lg px-3 py-2 text-left text-white hover:bg-white/10"
+              >
+                <span className="text-sm">{item.title}</span>
+                <span aria-hidden="true">{pinned.includes(item.id) ? "✓" : "+"}</span>
+              </button>
+            ))}
+          </div>
+        )}
+        {pinned.length ? (
+          <div className="grid grid-cols-1 items-stretch gap-4 md:grid-cols-2 lg:grid-cols-3">
+            {pinned.map((id: WidgetId) => (
+              <div key={id} className="flex min-w-0 flex-col gap-2">
+                <button
+                  type="button"
+                  aria-label={`Unpin ${WIDGET_CATALOG.find((item) => item.id === id)?.title || id}`}
+                  onClick={() => toggleWidget(id)}
+                  className="self-end rounded-md bg-white/15 px-3 py-1 text-sm text-white hover:bg-white/25"
+                >
+                  Unpin
+                </button>
+                <div
+                  className="flex-1 [&>*]:h-full"
+                  style={{
+                    color: isLightMode ? "#111827" : "#fff",
+                    WebkitTextFillColor: "currentcolor",
+                  }}
+                >
+                  {renderWidgetCard(id)}
+                </div>
+              </div>
+            ))}
+          </div>
+        ) : (
+          <p className="rounded-xl bg-white/10 px-6 py-10 text-center text-sm text-white/90">
+            No widgets pinned yet. Choose Add widgets to get started.
+          </p>
+        )}
+      </div>
+    );
+  }
 
   return createPortal(
     <AnimatePresence>

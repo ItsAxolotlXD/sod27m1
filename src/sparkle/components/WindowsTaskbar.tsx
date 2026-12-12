@@ -4355,6 +4355,8 @@ export const WindowsTaskbar: React.FC<WindowsTaskbarProps> = ({
         <ReimaginedLaunchpad
           onClose={closeLaunchpad}
           onLaunchRoute={onLaunchNewWindow}
+          channels={channels}
+          onSelectChannel={onSelectChannel}
           bottomOffset={taskbarThickness + effectiveTaskbarBottom + 12}
         />
       )}
