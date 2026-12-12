@@ -2484,27 +2484,119 @@ export const WindowsWidgetsBoard: React.FC<WindowsWidgetsBoardProps> = ({
         )}
         {pinned.length ? (
           <div className="grid grid-cols-1 items-stretch gap-4 md:grid-cols-2 lg:grid-cols-3">
-            {pinned.map((id: WidgetId) => (
-              <div key={id} className="flex min-w-0 flex-col gap-2">
-                <button
-                  type="button"
-                  aria-label={`Unpin ${WIDGET_CATALOG.find((item) => item.id === id)?.title || id}`}
-                  onClick={() => toggleWidget(id)}
-                  className="self-end rounded-md bg-white/15 px-3 py-1 text-sm text-white hover:bg-white/25"
-                >
-                  Unpin
-                </button>
+            {pinned.map((id: WidgetId, index: number) => {
+              const title = WIDGET_CATALOG.find((item) => item.id === id)?.title || id;
+              const size = settings.launchpadWidgetSizes?.[id] || "small";
+              const moveWidget = (targetIndex: number) => {
+                if (targetIndex < 0 || targetIndex >= pinned.length || targetIndex === index)
+                  return;
+                const next = [...pinned];
+                next.splice(index, 1);
+                next.splice(targetIndex, 0, id);
+                updateSetting("launchpadWidgets", next);
+              };
+              return (
                 <div
-                  className="flex-1 [&>*]:h-full"
-                  style={{
-                    color: isLightMode ? "#111827" : "#fff",
-                    WebkitTextFillColor: "currentcolor",
+                  key={id}
+                  data-launchpad-widget={id}
+                  draggable
+                  onDragStart={(event) => {
+                    event.dataTransfer.effectAllowed = "move";
+                    event.dataTransfer.setData("text/plain", `widget:${id}`);
+                    setDraggingWidgetId(id);
                   }}
+                  onDragOver={(event) => {
+                    if (!draggingWidgetId || draggingWidgetId === id) return;
+                    event.preventDefault();
+                    event.dataTransfer.dropEffect = "move";
+                    setDragOverWidgetId(id);
+                  }}
+                  onDragLeave={(event) => {
+                    if (!event.currentTarget.contains(event.relatedTarget as Node))
+                      setDragOverWidgetId(null);
+                  }}
+                  onDrop={(event) => {
+                    event.preventDefault();
+                    const sourceIndex = pinned.indexOf(draggingWidgetId);
+                    if (sourceIndex !== -1 && sourceIndex !== index) {
+                      const next = [...pinned];
+                      next.splice(sourceIndex, 1);
+                      next.splice(index, 0, draggingWidgetId);
+                      updateSetting("launchpadWidgets", next);
+                    }
+                    setDraggingWidgetId(null);
+                    setDragOverWidgetId(null);
+                  }}
+                  onDragEnd={() => {
+                    setDraggingWidgetId(null);
+                    setDragOverWidgetId(null);
+                  }}
+                  className={`flex min-w-0 flex-col gap-2 rounded-xl transition-opacity ${size !== "small" ? "md:col-span-2" : ""} ${size === "large" ? "lg:col-span-3" : ""} ${draggingWidgetId === id ? "opacity-45" : ""} ${dragOverWidgetId === id ? "ring-2 ring-white/70" : ""}`}
                 >
-                  {renderWidgetCard(id)}
+                  <div className="flex flex-wrap items-center justify-end gap-2 text-white">
+                    <span
+                      className="mr-auto cursor-grab text-sm font-medium active:cursor-grabbing"
+                      title="Drag to rearrange"
+                    >
+                      {title}
+                    </span>
+                    <button
+                      type="button"
+                      aria-label={`Move ${title} earlier`}
+                      disabled={index === 0}
+                      onClick={() => moveWidget(index - 1)}
+                      className="rounded-md bg-white/15 px-2 py-1 text-sm hover:bg-white/25 disabled:opacity-40"
+                    >
+                      ←
+                    </button>
+                    <button
+                      type="button"
+                      aria-label={`Move ${title} later`}
+                      disabled={index === pinned.length - 1}
+                      onClick={() => moveWidget(index + 1)}
+                      className="rounded-md bg-white/15 px-2 py-1 text-sm hover:bg-white/25 disabled:opacity-40"
+                    >
+                      →
+                    </button>
+                    <label className="sr-only" htmlFor={`launchpad-size-${id}`}>
+                      Size of {title}
+                    </label>
+                    <select
+                      id={`launchpad-size-${id}`}
+                      value={size}
+                      onChange={(event) =>
+                        updateSetting("launchpadWidgetSizes", {
+                          ...settings.launchpadWidgetSizes,
+                          [id]: event.target.value as "small" | "medium" | "large",
+                        })
+                      }
+                      className="rounded-md bg-slate-800 px-2 py-1 text-sm text-white"
+                    >
+                      <option value="small">Small</option>
+                      <option value="medium">Medium</option>
+                      <option value="large">Large</option>
+                    </select>
+                    <button
+                      type="button"
+                      aria-label={`Unpin ${title}`}
+                      onClick={() => toggleWidget(id)}
+                      className="rounded-md bg-white/15 px-3 py-1 text-sm text-white hover:bg-white/25"
+                    >
+                      Unpin
+                    </button>
+                  </div>
+                  <div
+                    className="flex-1 [&>*]:h-full"
+                    style={{
+                      color: isLightMode ? "#111827" : "#fff",
+                      WebkitTextFillColor: "currentcolor",
+                    }}
+                  >
+                    {renderWidgetCard(id)}
+                  </div>
                 </div>
-              </div>
-            ))}
+              );
+            })}
           </div>
         ) : (
           <p className="rounded-xl bg-white/10 px-6 py-10 text-center text-sm text-white/90">

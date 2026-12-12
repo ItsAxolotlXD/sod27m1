@@ -117,6 +117,7 @@ export interface SystemSettings {
   reimaginedDockbar: boolean;
   boxedAppIcons: boolean;
   launchpadWidgets: string[];
+  launchpadWidgetSizes: Record<string, "small" | "medium" | "large">;
   dreamScene: boolean;
   dreamScenePaused: boolean;
   taskbarTaskView: boolean;
@@ -240,6 +241,7 @@ export const DEFAULT_SETTINGS: SystemSettings = {
   reimaginedDockbar: false,
   boxedAppIcons: false,
   launchpadWidgets: [],
+  launchpadWidgetSizes: {},
   dreamScene: false,
   dreamScenePaused: false,
   taskbarTaskView: true,
