@@ -154,6 +154,17 @@ export const getDefaultWindowsMode = (): boolean => {
   return true;
 };
 
+export const DEMO_ANIMATIONS_LOCKED = true;
+
+const ANIMATION_SETTING_KEYS = new Set<string>([
+  "reduceAllMotion",
+  "animateWindows",
+  "animateDock",
+  "animateDockFlyouts",
+  "animateContextualMenus",
+  "animateControls",
+]);
+
 export const DEFAULT_SETTINGS: SystemSettings = {
   theme: "light", // Ban ngày (Light mode) là mặc định
   themeVersion: 3,
@@ -182,7 +193,7 @@ export const DEFAULT_SETTINGS: SystemSettings = {
   searchResultSettings: true,
   searchResultWeb: true,
   searchHistoryEnabled: true,
-  reduceAllMotion: false,
+  reduceAllMotion: true,
   animateWindows: false,
   animateWindowsVersion: 2,
   animateDock: true,
@@ -433,13 +444,13 @@ export const getStoredSettings = (): SystemSettings => {
       return {
         ...DEFAULT_SETTINGS,
         ...parsed,
-        reduceAllMotion,
-        animateWindows,
+        reduceAllMotion: DEMO_ANIMATIONS_LOCKED ? true : reduceAllMotion,
+        animateWindows: DEMO_ANIMATIONS_LOCKED ? false : animateWindows,
         animateWindowsVersion: 2,
-        animateDock,
-        animateDockFlyouts,
-        animateContextualMenus,
-        animateControls,
+        animateDock: DEMO_ANIMATIONS_LOCKED ? false : animateDock,
+        animateDockFlyouts: DEMO_ANIMATIONS_LOCKED ? false : animateDockFlyouts,
+        animateContextualMenus: DEMO_ANIMATIONS_LOCKED ? false : animateContextualMenus,
+        animateControls: DEMO_ANIMATIONS_LOCKED ? false : animateControls,
         theme,
         themeVersion: 3,
         immersiveSearch,
@@ -762,12 +773,12 @@ export const applySystemSettings = (settings: SystemSettings) => {
   if (typeof document === "undefined") return;
 
   // Granular motion settings + legacy Reduce All Motion (Accessibility -> Animation)
-  const animWindows = settings.animateWindows !== false && !settings.reduceAllMotion;
-  const animDock = settings.animateDock !== false && !settings.reduceAllMotion;
-  const animDockFlyouts = settings.animateDockFlyouts !== false && !settings.reduceAllMotion;
-  const animContextualMenus =
-    settings.animateContextualMenus !== false && !settings.reduceAllMotion;
-  const animControls = settings.animateControls !== false && !settings.reduceAllMotion;
+    const motionAllowed = !DEMO_ANIMATIONS_LOCKED && !settings.reduceAllMotion;
+    const animWindows = settings.animateWindows !== false && motionAllowed;
+    const animDock = settings.animateDock !== false && motionAllowed;
+    const animDockFlyouts = settings.animateDockFlyouts !== false && motionAllowed;
+    const animContextualMenus = settings.animateContextualMenus !== false && motionAllowed;
+    const animControls = settings.animateControls !== false && motionAllowed;
   const isReduceAllMotion =
     Boolean(settings.reduceAllMotion) ||
     (!animWindows && !animDock && !animDockFlyouts && !animContextualMenus && !animControls);
@@ -1107,6 +1118,7 @@ export const updateGlobalSetting = <K extends keyof SystemSettings>(
   key: K,
   value: SystemSettings[K],
 ) => {
+  if (DEMO_ANIMATIONS_LOCKED && ANIMATION_SETTING_KEYS.has(key as string)) return;
   const extraUpdates: Partial<SystemSettings> = {};
   if (key === "theme") {
     const nextTheme = value === "light" ? "light" : "dark";
@@ -1279,7 +1291,13 @@ export const updateGlobalSetting = <K extends keyof SystemSettings>(
   notifyDraftListeners();
 };
 
-export const updateMultipleSettings = (newSettings: Partial<SystemSettings>) => {
+export const updateMultipleSettings = (incomingSettings: Partial<SystemSettings>) => {
+  const newSettings: Partial<SystemSettings> = DEMO_ANIMATIONS_LOCKED
+    ? (Object.fromEntries(
+        Object.entries(incomingSettings).filter(([k]) => !ANIMATION_SETTING_KEYS.has(k)),
+      ) as Partial<SystemSettings>)
+    : incomingSettings;
+  if (Object.keys(newSettings).length === 0) return;
   const extraUpdates: Partial<SystemSettings> = {};
   const followsTheme =
     "desktopWallpaperFollowsTheme" in newSettings
