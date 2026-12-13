@@ -900,7 +900,6 @@ html.dark #help-modal-dialog,
 html.dark #news-summary-dialog,
 html.dark #add-stream-dialog,
 html.dark #unsaved-settings-modal-dialog,
-html.dark #spotlight-popup-card,
 html.dark #vplay-tools-dropdown-card,
 html:not(.light-mode) .channel-card,
 html:not(.light-mode) [class*="channel-card"],
@@ -933,7 +932,6 @@ html:not(.light-mode) #help-modal-dialog,
 html:not(.light-mode) #news-summary-dialog,
 html:not(.light-mode) #add-stream-dialog,
 html:not(.light-mode) #unsaved-settings-modal-dialog,
-html:not(.light-mode) #spotlight-popup-card,
 html:not(.light-mode) #vplay-tools-dropdown-card {
   background-color: #38383d !important;
 }
