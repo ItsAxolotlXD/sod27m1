@@ -241,12 +241,12 @@ export const WindowsContextMenu: React.FC<WindowsContextMenuProps> = ({
           role="menu"
           aria-label={ariaLabel}
           style={flyoutPanelStyle}
-          className={`w-[228px] p-1.5 ${flyoutPanelClassName} fluent-context-menu shadow-none`}
+          className={`w-[228px] p-1.5 ${flyoutPanelClassName} fluent-context-menu macos-context-menu shadow-none`}
         >
           <div className="w-full flex flex-col space-y-0.5">
             {items.map((item) =>
               item.divider ? (
-                <div key={item.id} className="h-px bg-black/10 dark:bg-white/10 my-1 mx-1" />
+                <div key={item.id} className="macos-context-menu-divider h-px my-1 mx-1" />
               ) : (
                 <button
                   key={item.id}
@@ -256,6 +256,7 @@ export const WindowsContextMenu: React.FC<WindowsContextMenuProps> = ({
                   data-selected={item.checked ? "true" : undefined}
                   aria-haspopup={item.submenu ? "menu" : undefined}
                   aria-expanded={item.submenu ? activeSubmenu?.id === item.id : undefined}
+                  data-submenu-active={activeSubmenu?.id === item.id ? "true" : undefined}
                   onMouseEnter={(e) => {
                     if (item.submenu && item.submenu.length > 0) {
                       openSubmenuForItem(item, e.currentTarget);
@@ -282,9 +283,7 @@ export const WindowsContextMenu: React.FC<WindowsContextMenuProps> = ({
                     onClose();
                     item.onSelect?.();
                   }}
-                  className={`w-full h-[36px] px-3 rounded-[6px] flex items-center gap-3 text-[13px] font-medium text-left outline-none transition-colors cursor-pointer hover:bg-black/[0.05] dark:hover:bg-white/[0.08] focus-visible:bg-black/[0.05] dark:focus-visible:bg-white/[0.08] active:bg-black/[0.08] dark:active:bg-white/[0.12] ${
-                    activeSubmenu?.id === item.id ? "bg-black/[0.05] dark:bg-white/[0.08]" : ""
-                  } ${item.danger ? "text-[#c42b1c] dark:text-[#ff99a4]" : ""}`}
+                  className={`macos-context-menu-item w-full h-[28px] px-2.5 rounded-[5px] flex items-center gap-2.5 text-[12.5px] font-normal text-left outline-none transition-colors cursor-pointer ${item.danger ? "text-[#c42b1c] dark:text-[#ff99a4]" : ""}`}
                 >
                   {item.icon && (
                     <span
@@ -342,12 +341,12 @@ export const WindowsContextMenu: React.FC<WindowsContextMenuProps> = ({
               role="menu"
               aria-label={`${ariaLabel} submenu`}
               style={flyoutPanelStyle}
-              className={`min-w-[216px] w-max max-w-[260px] p-1.5 ${flyoutPanelClassName} fluent-context-menu shadow-none`}
+              className={`min-w-[216px] w-max max-w-[260px] p-1.5 ${flyoutPanelClassName} fluent-context-menu macos-context-menu shadow-none`}
             >
               <div className="w-full flex flex-col space-y-0.5">
                 {activeSubmenu.items.map((sub) =>
                   sub.divider ? (
-                    <div key={sub.id} className="h-px bg-black/10 dark:bg-white/10 my-1 mx-1" />
+                    <div key={sub.id} className="macos-context-menu-divider h-px my-1 mx-1" />
                   ) : (
                     <button
                       key={sub.id}
@@ -357,9 +356,7 @@ export const WindowsContextMenu: React.FC<WindowsContextMenuProps> = ({
                         onClose();
                         sub.onSelect?.();
                       }}
-                      className={`w-full h-[34px] px-3 rounded-[6px] flex items-center gap-2.5 text-[12.5px] font-medium text-left outline-none transition-colors cursor-pointer hover:bg-black/[0.05] dark:hover:bg-white/[0.08] focus-visible:bg-black/[0.05] dark:focus-visible:bg-white/[0.08] active:bg-black/[0.08] dark:active:bg-white/[0.12] ${
-                        sub.danger ? "text-[#c42b1c] dark:text-[#ff99a4]" : ""
-                      }`}
+                      className={`macos-context-menu-item w-full h-[28px] px-2.5 rounded-[5px] flex items-center gap-2.5 text-[12.5px] font-normal text-left outline-none transition-colors cursor-pointer ${sub.danger ? "text-[#c42b1c] dark:text-[#ff99a4]" : ""}`}
                     >
                       {sub.icon && (
                         <span
