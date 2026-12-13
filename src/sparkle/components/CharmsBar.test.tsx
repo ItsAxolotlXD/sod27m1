@@ -34,7 +34,7 @@ describe("CharmsBar", () => {
     fireEvent.mouseEnter(screen.getByTestId("charms-corner-top-right"));
     const rail = screen.getByRole("navigation", { name: "Charms bar" });
     expect(rail).toBeInTheDocument();
-    expect(rail.style.backgroundColor).toBe("rgba(226, 233, 243, 0.76)");
+    expect(rail.style.backgroundColor).toBe("rgba(226, 233, 243, 0.4)");
     expect(rail.style.backdropFilter).toBe("blur(36px) saturate(165%)");
 
     const missionBtn = screen.getByRole("button", { name: "Mission Controls" });
@@ -87,7 +87,7 @@ describe("CharmsBar", () => {
 
     const sidebar = screen.getByRole("complementary", { name: "Clipboard" });
     expect(sidebar).toBeInTheDocument();
-    expect(sidebar.style.backgroundColor).toBe("rgba(28, 30, 36, 0.8)");
+    expect(sidebar.style.backgroundColor).toBe("rgba(28, 30, 36, 0.4)");
     expect(sidebar.style.backdropFilter).toBe("blur(36px) saturate(165%)");
     expect(screen.getByText("Temporary copied note")).toBeInTheDocument();
     expect(screen.getByText("Pinned reference link")).toBeInTheDocument();

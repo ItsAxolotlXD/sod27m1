@@ -737,11 +737,10 @@ export const WindowsTaskbar: React.FC<WindowsTaskbarProps> = ({
   const isReimaginedDockbar = !isMobileMode && Boolean(settings.reimaginedDockbar);
   const taskbarScale = settings.taskbarScale || "default";
   const rawTaskbarLocation = settings.taskbarLocation || "bottom";
-  const taskbarLocation = isMobileMode || isReimaginedDockbar ? "bottom" : rawTaskbarLocation;
-  const isVertical =
-    !isMobileMode &&
-    !isReimaginedDockbar &&
-    (taskbarLocation === "left" || taskbarLocation === "right");
+  const taskbarLocation = isMobileMode ? "bottom" : rawTaskbarLocation;
+  const isVertical = !isMobileMode && (taskbarLocation === "left" || taskbarLocation === "right");
+  const effectiveMenuBarHeight =
+    isReimaginedDockbar && !settings.autoHideMenuBar ? REIMAGINED_TOP_BAR_HEIGHT_PX : 0;
   const fallbackDesktopId = virtualDesktops[0]?.id || "desktop-1";
   const desktopTabs = useMemo(
     () => tabs.filter((t) => (t.desktopId || fallbackDesktopId) === activeDesktopId),
@@ -751,16 +750,15 @@ export const WindowsTaskbar: React.FC<WindowsTaskbarProps> = ({
     const ws = windowStates[t.id];
     return Boolean(ws && ws.isMaximized && !ws.isMinimized);
   });
-  const isFloating = !isMobileMode && Boolean(settings.floatBar) && !hasMaximizedWindow;
+  const isFloating =
+    !isMobileMode && !isReimaginedDockbar && Boolean(settings.floatBar) && !hasMaximizedWindow;
   const taskbarThickness = isMobileMode
     ? MOBILE_TASKBAR_HEIGHT_PX
     : getTaskbarThicknessPx(taskbarScale, isFloating, taskbarLocation);
-  const effectiveTaskbarBottom = isFloating
-    ? FLOAT_BAR_BOTTOM_GAP_PX
-    : isReimaginedDockbar && !hasMaximizedWindow
-      ? 8
-      : 0;
-  const flyoutBottomOffset = taskbarThickness + effectiveTaskbarBottom + 8;
+  const effectiveTaskbarBottom = isFloating ? FLOAT_BAR_BOTTOM_GAP_PX : 0;
+  const reimaginedTopOffset =
+    isReimaginedDockbar && taskbarLocation === "top" ? effectiveMenuBarHeight : 0;
+  const flyoutBottomOffset = taskbarThickness + effectiveTaskbarBottom + reimaginedTopOffset + 8;
   const isLeftAligned =
     !isMobileMode && !isReimaginedDockbar && settings.taskbarAlignment === "left";
   const taskbarSearchStyle = settings.taskbarSearchStyle || "box";
@@ -1509,7 +1507,7 @@ export const WindowsTaskbar: React.FC<WindowsTaskbarProps> = ({
         taskbarLocation === "top"
           ? `${(flyoutBottomOffset + extraOffset).toFixed(1)}px`
           : isVertical
-            ? `${Math.max(32, Math.min(baseTop, winHeight - 32))}px`
+            ? `${Math.max(effectiveMenuBarHeight + 24, Math.min(baseTop, winHeight - 32))}px`
             : undefined;
       const left =
         taskbarLocation === "left"
@@ -1545,7 +1543,14 @@ export const WindowsTaskbar: React.FC<WindowsTaskbarProps> = ({
         transform,
       };
     },
-    [isDockMagnificationEnabled, taskbarScale, taskbarLocation, flyoutBottomOffset, isVertical],
+    [
+      isDockMagnificationEnabled,
+      taskbarScale,
+      taskbarLocation,
+      flyoutBottomOffset,
+      isVertical,
+      effectiveMenuBarHeight,
+    ],
   );
 
   const resetDockMagnification = useCallback(() => {
@@ -3640,7 +3645,7 @@ export const WindowsTaskbar: React.FC<WindowsTaskbarProps> = ({
     });
   };
 
-  const taskbarHideOffset = taskbarThickness + effectiveTaskbarBottom + 16;
+  const taskbarHideOffset = taskbarThickness + effectiveTaskbarBottom + reimaginedTopOffset + 16;
   const hiddenAxisPose =
     taskbarLocation === "top"
       ? { x: 0, y: -taskbarHideOffset }
@@ -4290,11 +4295,26 @@ export const WindowsTaskbar: React.FC<WindowsTaskbarProps> = ({
             position: "fixed",
             zIndex: 8999,
             ...(taskbarLocation === "top"
-              ? { top: 0, left: 0, right: 0, height: isDockVisible ? "16px" : "6px" }
+              ? {
+                  top: `${reimaginedTopOffset}px`,
+                  left: 0,
+                  right: 0,
+                  height: isDockVisible ? "16px" : "6px",
+                }
               : taskbarLocation === "left"
-                ? { left: 0, top: 0, bottom: 0, width: isDockVisible ? "16px" : "6px" }
+                ? {
+                    left: 0,
+                    top: `${effectiveMenuBarHeight}px`,
+                    bottom: 0,
+                    width: isDockVisible ? "16px" : "6px",
+                  }
                 : taskbarLocation === "right"
-                  ? { right: 0, top: 0, bottom: 0, width: isDockVisible ? "16px" : "6px" }
+                  ? {
+                      right: 0,
+                      top: `${effectiveMenuBarHeight}px`,
+                      bottom: 0,
+                      width: isDockVisible ? "16px" : "6px",
+                    }
                   : { bottom: 0, left: 0, right: 0, height: isDockVisible ? "16px" : "6px" }),
             background: "transparent",
           }}
@@ -4339,15 +4359,25 @@ export const WindowsTaskbar: React.FC<WindowsTaskbarProps> = ({
           setTaskbarContextMenu({ x: e.clientX, y: e.clientY });
         }}
         style={{
-          height: isVertical ? undefined : `${taskbarThickness}px`,
+          height: isVertical
+            ? isReimaginedDockbar
+              ? "fit-content"
+              : undefined
+            : `${taskbarThickness}px`,
           width: isVertical
             ? `${taskbarThickness}px`
             : isReimaginedDockbar
               ? "fit-content"
               : undefined,
-          maxWidth: isReimaginedDockbar ? "calc(100vw - 24px)" : undefined,
-          marginLeft: isReimaginedDockbar ? "auto" : undefined,
-          marginRight: isReimaginedDockbar ? "auto" : undefined,
+          maxWidth: isReimaginedDockbar && !isVertical ? "calc(100vw - 24px)" : undefined,
+          maxHeight:
+            isReimaginedDockbar && isVertical
+              ? `calc(100vh - ${effectiveMenuBarHeight + 24}px)`
+              : undefined,
+          marginLeft: isReimaginedDockbar && !isVertical ? "auto" : undefined,
+          marginRight: isReimaginedDockbar && !isVertical ? "auto" : undefined,
+          marginTop: isReimaginedDockbar && isVertical ? "auto" : undefined,
+          marginBottom: isReimaginedDockbar && isVertical ? "auto" : undefined,
           bottom:
             taskbarLocation === "bottom"
               ? `${effectiveTaskbarBottom}px`
@@ -4358,16 +4388,14 @@ export const WindowsTaskbar: React.FC<WindowsTaskbarProps> = ({
                 : undefined,
           top:
             taskbarLocation === "top"
-              ? `${effectiveTaskbarBottom}px`
+              ? `${reimaginedTopOffset + effectiveTaskbarBottom}px`
               : isVertical
-                ? isFloating
-                  ? "12px"
-                  : "0px"
+                ? `${effectiveMenuBarHeight + (isFloating ? 12 : 0)}px`
                 : undefined,
           left:
             taskbarLocation === "left"
               ? `${effectiveTaskbarBottom}px`
-              : isReimaginedDockbar
+              : isReimaginedDockbar && !isVertical
                 ? "0px"
                 : !isVertical
                   ? isFloating
@@ -4377,7 +4405,7 @@ export const WindowsTaskbar: React.FC<WindowsTaskbarProps> = ({
           right:
             taskbarLocation === "right"
               ? `${effectiveTaskbarBottom}px`
-              : isReimaginedDockbar
+              : isReimaginedDockbar && !isVertical
                 ? "0px"
                 : !isVertical
                   ? isFloating
@@ -4385,13 +4413,23 @@ export const WindowsTaskbar: React.FC<WindowsTaskbarProps> = ({
                     : "0px"
                   : undefined,
           borderRadius: isReimaginedDockbar
-            ? hasMaximizedWindow
-              ? "14px 14px 0 0"
-              : "16px"
+            ? taskbarLocation === "top"
+              ? "0 0 14px 14px"
+              : taskbarLocation === "left"
+                ? "0 14px 14px 0"
+                : taskbarLocation === "right"
+                  ? "14px 0 0 14px"
+                  : "14px 14px 0 0"
             : isFloating
               ? "10px"
               : "0px",
-          backgroundColor: isLightMode ? "rgba(226, 233, 243, 0.76)" : "rgba(28, 30, 36, 0.80)",
+          backgroundColor: isReimaginedDockbar
+            ? isLightMode
+              ? "rgba(226, 233, 243, 0.40)"
+              : "rgba(28, 30, 36, 0.40)"
+            : isLightMode
+              ? "rgba(226, 233, 243, 0.76)"
+              : "rgba(28, 30, 36, 0.80)",
           backdropFilter: "blur(36px) saturate(165%)",
           WebkitBackdropFilter: "blur(36px) saturate(165%)",
           border: isReimaginedDockbar
@@ -4399,6 +4437,15 @@ export const WindowsTaskbar: React.FC<WindowsTaskbarProps> = ({
               ? "1px solid rgba(255, 255, 255, 0.58)"
               : "1px solid rgba(255, 255, 255, 0.14)"
             : "none",
+          ...(isReimaginedDockbar
+            ? taskbarLocation === "top"
+              ? { borderTop: "none" }
+              : taskbarLocation === "left"
+                ? { borderLeft: "none" }
+                : taskbarLocation === "right"
+                  ? { borderRight: "none" }
+                  : { borderBottom: "none" }
+            : {}),
           outline: "none",
           boxShadow: isReimaginedDockbar
             ? isLightMode
@@ -4410,7 +4457,9 @@ export const WindowsTaskbar: React.FC<WindowsTaskbarProps> = ({
           isMobileMode
             ? "flex-row items-center justify-center px-4"
             : isReimaginedDockbar
-              ? "flex-row items-center justify-center px-2.5"
+              ? isVertical
+                ? "flex-col items-center justify-center py-2.5 px-1"
+                : "flex-row items-center justify-center px-2.5"
               : isVertical
                 ? "flex-col items-center justify-between py-2 px-1"
                 : "flex-row items-center justify-between px-2 sm:px-3"
@@ -4499,7 +4548,13 @@ export const WindowsTaskbar: React.FC<WindowsTaskbarProps> = ({
               isMobileMode
                 ? "flex items-center justify-center gap-7 w-full max-w-[340px] mx-auto"
                 : isReimaginedDockbar
-                  ? "flex items-center gap-1 sm:gap-1.5 min-w-0 max-w-full max-md:overflow-x-auto md:overflow-visible no-scrollbar justify-center"
+                  ? isVertical
+                    ? `flex flex-col items-center gap-1 w-full min-h-0 max-h-full ${
+                        isDockMagnificationEnabled
+                          ? "overflow-visible"
+                          : "overflow-y-auto overflow-x-hidden"
+                      } no-scrollbar justify-center`
+                    : "flex items-center gap-1 sm:gap-1.5 min-w-0 max-w-full max-md:overflow-x-auto md:overflow-visible no-scrollbar justify-center"
                   : `flex items-center gap-1 ${
                       isVertical
                         ? `flex-col w-full flex-1 min-h-0 max-h-full ${
@@ -4727,22 +4782,29 @@ export const WindowsTaskbar: React.FC<WindowsTaskbarProps> = ({
                           }
                           style={{
                             zIndex: 8990,
-                            paddingBottom: isReimaginedDockbar
-                              ? `${flyoutBottomOffset}px`
-                              : taskbarLocation === "bottom"
-                                ? `${flyoutBottomOffset}px`
-                                : undefined,
+                            paddingBottom:
+                              taskbarLocation === "bottom" ? `${flyoutBottomOffset}px` : undefined,
                             paddingTop: isMobileMode
                               ? `${MOBILE_TOP_BAR_HEIGHT_PX + 8}px`
                               : isReimaginedDockbar
-                                ? `${REIMAGINED_TOP_BAR_HEIGHT_PX + 8}px`
+                                ? taskbarLocation === "top"
+                                  ? `${REIMAGINED_TOP_BAR_HEIGHT_PX + taskbarThickness + 8}px`
+                                  : `${REIMAGINED_TOP_BAR_HEIGHT_PX + 8}px`
                                 : taskbarLocation === "top"
                                   ? `${flyoutBottomOffset}px`
                                   : undefined,
                             paddingLeft:
-                              taskbarLocation === "left" ? `${flyoutBottomOffset}px` : undefined,
+                              !isReimaginedDockbar && taskbarLocation === "left"
+                                ? `${flyoutBottomOffset}px`
+                                : isReimaginedDockbar && taskbarLocation === "left"
+                                  ? `${taskbarThickness + 12}px`
+                                  : undefined,
                             paddingRight:
-                              taskbarLocation === "right" ? `${flyoutBottomOffset}px` : undefined,
+                              !isReimaginedDockbar && taskbarLocation === "right"
+                                ? `${flyoutBottomOffset}px`
+                                : isReimaginedDockbar && taskbarLocation === "right"
+                                  ? `${taskbarThickness + 12}px`
+                                  : undefined,
                           }}
                           className={`fixed pointer-events-none flex ${
                             searchFlyoutAtTop
@@ -5911,7 +5973,11 @@ export const WindowsTaskbar: React.FC<WindowsTaskbarProps> = ({
                 <div
                   data-dock-divider="true"
                   aria-hidden="true"
-                  className="w-[1px] h-[22px] mx-1 rounded-full bg-black dark:bg-white/90 shrink-0"
+                  className={
+                    isVertical
+                      ? "w-[22px] h-[1px] my-1 rounded-full bg-black dark:bg-white/90 shrink-0"
+                      : "w-[1px] h-[22px] mx-1 rounded-full bg-black dark:bg-white/90 shrink-0"
+                  }
                 />
               </>
             )}
@@ -5933,10 +5999,10 @@ export const WindowsTaskbar: React.FC<WindowsTaskbarProps> = ({
                   topInsetPx={
                     isMobileMode
                       ? MOBILE_TOP_BAR_HEIGHT_PX
-                      : isReimaginedDockbar
-                        ? REIMAGINED_TOP_BAR_HEIGHT_PX
-                        : taskbarLocation === "top"
-                          ? taskbarThickness + effectiveTaskbarBottom
+                      : taskbarLocation === "top"
+                        ? effectiveMenuBarHeight + taskbarThickness + effectiveTaskbarBottom
+                        : isReimaginedDockbar
+                          ? effectiveMenuBarHeight
                           : 0
                   }
                   bottomInsetPx={
@@ -6759,7 +6825,8 @@ export const WindowsTaskbar: React.FC<WindowsTaskbarProps> = ({
                     : isReimaginedDockbar
                       ? {
                           top: `${REIMAGINED_TOP_BAR_HEIGHT_PX + 8}px`,
-                          right: "12px",
+                          right:
+                            taskbarLocation === "right" ? `${taskbarThickness + 12}px` : "12px",
                           zIndex: 9500,
                         }
                       : {
@@ -6794,7 +6861,11 @@ export const WindowsTaskbar: React.FC<WindowsTaskbarProps> = ({
                     maxHeight: isMobileMode
                       ? `calc(100vh - ${MOBILE_TOP_BAR_HEIGHT_PX + MOBILE_TASKBAR_HEIGHT_PX + 16}px)`
                       : isReimaginedDockbar
-                        ? `calc(100vh - ${REIMAGINED_TOP_BAR_HEIGHT_PX + taskbarThickness + 24}px)`
+                        ? `calc(100vh - ${
+                            REIMAGINED_TOP_BAR_HEIGHT_PX +
+                            (taskbarLocation === "bottom" ? taskbarThickness : 0) +
+                            24
+                          }px)`
                         : "calc(100vh - 84px)",
                     overflowY: "auto",
                   }}
@@ -7465,7 +7536,11 @@ export const WindowsTaskbar: React.FC<WindowsTaskbarProps> = ({
                           }}
                           aria-label={controlCenterProfile.displayName}
                           title={controlCenterProfile.displayName}
-                          className="w-7 h-7 rounded-full ml-0.5 bg-[#4b5563] dark:bg-white/20 text-white text-[10.5px] font-semibold flex items-center justify-center overflow-hidden border-none cursor-pointer hover:opacity-90 transition-opacity"
+                          className={`w-7 h-7 rounded-full ml-0.5 text-[10.5px] font-semibold flex items-center justify-center overflow-hidden cursor-pointer hover:opacity-90 transition-opacity ${
+                            isLightMode
+                              ? "bg-white/85 text-[#111827] border border-black/10 shadow-[0_1px_3px_rgba(0,0,0,0.08)]"
+                              : "bg-white/20 text-white border-none"
+                          }`}
                         >
                           {controlCenterProfile.avatarUrl ? (
                             <img
@@ -7538,7 +7613,8 @@ export const WindowsTaskbar: React.FC<WindowsTaskbarProps> = ({
                     : isReimaginedDockbar
                       ? {
                           top: `${REIMAGINED_TOP_BAR_HEIGHT_PX + 8}px`,
-                          right: "12px",
+                          right:
+                            taskbarLocation === "right" ? `${taskbarThickness + 12}px` : "12px",
                           zIndex: 9500,
                         }
                       : {
@@ -7573,7 +7649,11 @@ export const WindowsTaskbar: React.FC<WindowsTaskbarProps> = ({
                     maxHeight: isMobileMode
                       ? `calc(100vh - ${MOBILE_TOP_BAR_HEIGHT_PX + MOBILE_TASKBAR_HEIGHT_PX + 16}px)`
                       : isReimaginedDockbar
-                        ? `calc(100vh - ${REIMAGINED_TOP_BAR_HEIGHT_PX + taskbarThickness + 24}px)`
+                        ? `calc(100vh - ${
+                            REIMAGINED_TOP_BAR_HEIGHT_PX +
+                            (taskbarLocation === "bottom" ? taskbarThickness : 0) +
+                            24
+                          }px)`
                         : "calc(100vh - 84px)",
                     overflowY: "auto",
                   }}
@@ -8158,6 +8238,14 @@ export const WindowsTaskbar: React.FC<WindowsTaskbarProps> = ({
                     ...(isReimaginedDockbar
                       ? [
                           {
+                            id: "tb-auto-hide-menubar",
+                            label: "Auto-hide Menubar",
+                            icon: <EyeOff className="w-4 h-4" />,
+                            checked: Boolean(settings.autoHideMenuBar),
+                            onSelect: () =>
+                              updateSetting("autoHideMenuBar", !settings.autoHideMenuBar),
+                          },
+                          {
                             id: "tb-reimagined-dockbar",
                             label: "Reimagined Dockbar",
                             icon: <PanelTop className="w-4 h-4" />,
@@ -8165,52 +8253,51 @@ export const WindowsTaskbar: React.FC<WindowsTaskbarProps> = ({
                             onSelect: () => updateSetting("reimaginedDockbar", false),
                           },
                         ]
-                      : [
-                          {
-                            id: "tb-location",
-                            label: "Location",
-                            icon:
-                              taskbarLocation === "top" ? (
-                                <PanelTop className="w-4 h-4" />
-                              ) : taskbarLocation === "left" ? (
-                                <PanelLeft className="w-4 h-4" />
-                              ) : taskbarLocation === "right" ? (
-                                <PanelRight className="w-4 h-4" />
-                              ) : (
-                                <PanelBottom className="w-4 h-4" />
-                              ),
-                            submenu: [
-                              {
-                                id: "tb-loc-bottom",
-                                label: "Bottom",
-                                icon: <PanelBottom className="w-4 h-4" />,
-                                checked: taskbarLocation === "bottom",
-                                onSelect: () => updateSetting("taskbarLocation", "bottom"),
-                              },
-                              {
-                                id: "tb-loc-top",
-                                label: "Top",
-                                icon: <PanelTop className="w-4 h-4" />,
-                                checked: taskbarLocation === "top",
-                                onSelect: () => updateSetting("taskbarLocation", "top"),
-                              },
-                              {
-                                id: "tb-loc-left",
-                                label: "Left",
-                                icon: <PanelLeft className="w-4 h-4" />,
-                                checked: taskbarLocation === "left",
-                                onSelect: () => updateSetting("taskbarLocation", "left"),
-                              },
-                              {
-                                id: "tb-loc-right",
-                                label: "Right",
-                                icon: <PanelRight className="w-4 h-4" />,
-                                checked: taskbarLocation === "right",
-                                onSelect: () => updateSetting("taskbarLocation", "right"),
-                              },
-                            ],
-                          },
-                        ]),
+                      : []),
+                    {
+                      id: "tb-location",
+                      label: "Location",
+                      icon:
+                        taskbarLocation === "top" ? (
+                          <PanelTop className="w-4 h-4" />
+                        ) : taskbarLocation === "left" ? (
+                          <PanelLeft className="w-4 h-4" />
+                        ) : taskbarLocation === "right" ? (
+                          <PanelRight className="w-4 h-4" />
+                        ) : (
+                          <PanelBottom className="w-4 h-4" />
+                        ),
+                      submenu: [
+                        {
+                          id: "tb-loc-bottom",
+                          label: "Bottom",
+                          icon: <PanelBottom className="w-4 h-4" />,
+                          checked: taskbarLocation === "bottom",
+                          onSelect: () => updateSetting("taskbarLocation", "bottom"),
+                        },
+                        {
+                          id: "tb-loc-top",
+                          label: "Top",
+                          icon: <PanelTop className="w-4 h-4" />,
+                          checked: taskbarLocation === "top",
+                          onSelect: () => updateSetting("taskbarLocation", "top"),
+                        },
+                        {
+                          id: "tb-loc-left",
+                          label: "Left",
+                          icon: <PanelLeft className="w-4 h-4" />,
+                          checked: taskbarLocation === "left",
+                          onSelect: () => updateSetting("taskbarLocation", "left"),
+                        },
+                        {
+                          id: "tb-loc-right",
+                          label: "Right",
+                          icon: <PanelRight className="w-4 h-4" />,
+                          checked: taskbarLocation === "right",
+                          onSelect: () => updateSetting("taskbarLocation", "right"),
+                        },
+                      ],
+                    },
                   ]
                 : []),
               {
@@ -8278,6 +8365,7 @@ export const WindowsTaskbar: React.FC<WindowsTaskbarProps> = ({
           spatialGlass={settings.spatialGlass !== false}
           animateDockFlyouts={animateDockFlyouts}
           isReimaginedDockbar={isReimaginedDockbar}
+          autoHideMenuBar={Boolean(settings.autoHideMenuBar)}
           onOpenMissionControls={() => {
             onCloseStartMenu();
             onCloseDirectCommand();

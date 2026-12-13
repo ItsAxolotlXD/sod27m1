@@ -163,17 +163,16 @@ export const DirectCommandFlyout: React.FC<DirectCommandFlyoutProps> = ({
   const isMobileMode = Boolean(settings.mobileMode);
   const isReimaginedDockbar =
     Boolean(settings.windowsMode) && !isMobileMode && Boolean(settings.reimaginedDockbar);
-  const taskbarLocation =
-    isMobileMode || isReimaginedDockbar ? "bottom" : settings.taskbarLocation || "bottom";
+  const taskbarLocation = isMobileMode ? "bottom" : settings.taskbarLocation || "bottom";
+  const effectiveMenuBarHeight =
+    isReimaginedDockbar && !settings.autoHideMenuBar ? REIMAGINED_TOP_BAR_HEIGHT_PX : 0;
   const taskbarThickness = isMobileMode
     ? MOBILE_TASKBAR_HEIGHT_PX
     : getTaskbarThicknessPx(settings.taskbarScale, isTaskbarFloating, taskbarLocation);
   const edgeOffset = settings.windowsMode
     ? isMobileMode
       ? MOBILE_TASKBAR_HEIGHT_PX + 8
-      : taskbarThickness +
-        (isTaskbarFloating ? FLOAT_BAR_BOTTOM_GAP_PX : isReimaginedDockbar ? 8 : 0) +
-        8
+      : taskbarThickness + (isTaskbarFloating ? FLOAT_BAR_BOTTOM_GAP_PX : 0) + 8
     : 12;
 
   const [inputValue, setInputValue] = useState("");
@@ -683,23 +682,17 @@ export const DirectCommandFlyout: React.FC<DirectCommandFlyoutProps> = ({
                 : "12px",
             paddingTop: isMobileMode
               ? `${MOBILE_TOP_BAR_HEIGHT_PX + 8}px`
-              : isReimaginedDockbar
-                ? `${REIMAGINED_TOP_BAR_HEIGHT_PX + 8}px`
-                : settings.windowsMode && taskbarLocation === "top"
-                  ? `${edgeOffset}px`
+              : settings.windowsMode && taskbarLocation === "top"
+                ? `${effectiveMenuBarHeight + edgeOffset}px`
+                : effectiveMenuBarHeight > 0
+                  ? `${effectiveMenuBarHeight + 8}px`
                   : undefined,
             paddingLeft:
-              !isMobileMode &&
-              !isReimaginedDockbar &&
-              settings.windowsMode &&
-              taskbarLocation === "left"
+              !isMobileMode && settings.windowsMode && taskbarLocation === "left"
                 ? `${edgeOffset}px`
                 : undefined,
             paddingRight:
-              !isMobileMode &&
-              !isReimaginedDockbar &&
-              settings.windowsMode &&
-              taskbarLocation === "right"
+              !isMobileMode && settings.windowsMode && taskbarLocation === "right"
                 ? `${edgeOffset}px`
                 : undefined,
           }}
@@ -722,7 +715,13 @@ export const DirectCommandFlyout: React.FC<DirectCommandFlyoutProps> = ({
               maxHeight: isMobileMode
                 ? `calc(100vh - ${MOBILE_TOP_BAR_HEIGHT_PX + MOBILE_TASKBAR_HEIGHT_PX + 16}px)`
                 : isReimaginedDockbar
-                  ? `calc(100vh - ${REIMAGINED_TOP_BAR_HEIGHT_PX + taskbarThickness + 24}px)`
+                  ? `calc(100vh - ${
+                      effectiveMenuBarHeight +
+                      (taskbarLocation === "left" || taskbarLocation === "right"
+                        ? 0
+                        : taskbarThickness) +
+                      24
+                    }px)`
                   : undefined,
             }}
             className={`pointer-events-auto w-full ${isMobileMode ? "max-w-[440px]" : "max-w-[490px]"} rounded-[14px] border border-black/10 dark:border-white/[0.12] shadow-none overflow-hidden flex flex-col`}

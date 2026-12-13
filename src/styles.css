@@ -2635,9 +2635,7 @@ html.light-mode .windows-mica-frame[data-window-active="true"] {
   background-color: rgba(243, 243, 243, 0.8) !important;
 }
 
-.windows-mica-frame[data-window-interacting="true"],
 .windows-mica-frame[data-window-minimized="true"],
-html.light-mode .windows-mica-frame[data-window-interacting="true"],
 html.light-mode .windows-mica-frame[data-window-minimized="true"] {
   backdrop-filter: none !important;
 }

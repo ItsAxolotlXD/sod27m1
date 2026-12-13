@@ -238,4 +238,82 @@ describe("WindowFrame launch-origin zoom open animation", () => {
     });
     expect(frameEl!.style.transform).toBe("");
   });
+
+  it("preserves live drag transform without flickering when re-rendered or crossing snap zones mid-drag", () => {
+    const onUpdateBounds = vi.fn();
+    const tab = {
+      id: "tab-test-drag-stable",
+      title: "Clock",
+      route: "/clock",
+      history: ["/clock"],
+    };
+    const windowState = {
+      x: 120,
+      y: 80,
+      width: 820,
+      height: 540,
+      isMinimized: false,
+      isMaximized: false,
+      zIndex: 42,
+    };
+    const { rerender } = render(
+      <NotesProvider>
+        <WindowFrame
+          tab={tab}
+          windowState={windowState}
+          isActive={false}
+          sidebarOffset={0}
+          isRightSidebar={false}
+          onFocus={() => {}}
+          onClose={() => {}}
+          onMinimize={() => {}}
+          onToggleMaximize={() => {}}
+          onUpdateBounds={onUpdateBounds}
+        >
+          <div>Drag Body</div>
+        </WindowFrame>
+      </NotesProvider>,
+    );
+
+    const closeButton = screen.getByRole("button", { name: "Close Clock" });
+    const titleBar = closeButton.closest("div.z-\\[110\\]") as HTMLElement;
+    const frameEl = titleBar.closest("section") as HTMLElement;
+
+    fireEvent.pointerDown(titleBar, { button: 0, clientX: 200, clientY: 96, pointerId: 1 });
+    fireEvent.pointerMove(window, { clientX: 260, clientY: 136, pointerId: 1 });
+    expect(frameEl.style.transform).toBe("translate3d(60px, 40px, 0)");
+
+    // Simulate parent re-render mid-drag (e.g. zIndex/isActive update on focus)
+    rerender(
+      <NotesProvider>
+        <WindowFrame
+          tab={tab}
+          windowState={{ ...windowState, zIndex: 55 }}
+          isActive={true}
+          sidebarOffset={0}
+          isRightSidebar={false}
+          onFocus={() => {}}
+          onClose={() => {}}
+          onMinimize={() => {}}
+          onToggleMaximize={() => {}}
+          onUpdateBounds={onUpdateBounds}
+        >
+          <div>Drag Body</div>
+        </WindowFrame>
+      </NotesProvider>,
+    );
+    expect(frameEl.style.transform).toBe("translate3d(60px, 40px, 0)");
+
+    // Move into left snap zone and back out without dropping transform
+    fireEvent.pointerMove(window, { clientX: 10, clientY: 160, pointerId: 1 });
+    expect(document.querySelector('[data-aero-snap-preview="left"]')).not.toBeNull();
+    expect(frameEl.style.transform).toBe("translate3d(-190px, 64px, 0)");
+
+    fireEvent.pointerMove(window, { clientX: 250, clientY: 160, pointerId: 1 });
+    expect(frameEl.style.transform).toBe("translate3d(50px, 64px, 0)");
+
+    fireEvent.pointerUp(window, { clientX: 250, clientY: 160, pointerId: 1 });
+    expect(onUpdateBounds).toHaveBeenCalledWith({ x: 170, y: 144 });
+    expect(frameEl.style.transform).toBe("");
+  });
 });

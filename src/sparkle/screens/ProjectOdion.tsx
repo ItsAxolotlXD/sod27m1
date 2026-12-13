@@ -11,7 +11,6 @@ import {
   ChevronRight,
   Clock,
   Cloud,
-  Columns2,
   Copy,
   ExternalLink,
   EyeOff,
@@ -331,6 +330,7 @@ export const ProjectOdion: React.FC<ProjectOdionProps> = ({ navigate, routeState
 
   // Settings highlight key (triggered from sidebar search results)
   const [highlightedSettingKey, setHighlightedSettingKey] = useState<string | null>(null);
+  const [isMenuBarIconsExpanded, setIsMenuBarIconsExpanded] = useState(true);
 
   useEffect(() => {
     const mapped = normalizeOdionSection(routeState?.appSection);
@@ -344,6 +344,9 @@ export const ProjectOdion: React.FC<ProjectOdionProps> = ({ navigate, routeState
     }
     if (routeState?.focusKey) {
       setHighlightedSettingKey(routeState.focusKey);
+      if (routeState.focusKey === "menubar-icons") {
+        setIsMenuBarIconsExpanded(true);
+      }
     }
   }, [
     routeState?.appSection,
@@ -2136,6 +2139,13 @@ export const ProjectOdion: React.FC<ProjectOdionProps> = ({ navigate, routeState
     updateSetting("taskbarDirectCommand", DEFAULT_SETTINGS.taskbarDirectCommand);
     updateSetting("dockbarMagnification", DEFAULT_SETTINGS.dockbarMagnification);
     updateSetting("dockbarMagnificationScale", DEFAULT_SETTINGS.dockbarMagnificationScale);
+    updateSetting("autoHideMenuBar", DEFAULT_SETTINGS.autoHideMenuBar);
+    updateSetting("menuBarSearch", DEFAULT_SETTINGS.menuBarSearch);
+    updateSetting("menuBarAppTitle", DEFAULT_SETTINGS.menuBarAppTitle);
+    updateSetting("menuBarWidgetsStyle", DEFAULT_SETTINGS.menuBarWidgetsStyle);
+    updateSetting("menuBarTrayIcons", DEFAULT_SETTINGS.menuBarTrayIcons);
+    updateSetting("menuBarDateTime", DEFAULT_SETTINGS.menuBarDateTime);
+    updateSetting("menuBarUserProfile", DEFAULT_SETTINGS.menuBarUserProfile);
     writeLockBackgroundId(null);
 
     try {
@@ -2160,7 +2170,6 @@ export const ProjectOdion: React.FC<ProjectOdionProps> = ({ navigate, routeState
   const renderPersonalization = () => {
     const isSpotlightActive = currentWallpaperId === SPOTLIGHT_COLLECTION_THEME_ID;
     const taskbarLocation: TaskbarLocation = settings.taskbarLocation || "bottom";
-    const taskbarAlignment: "center" | "left" = settings.taskbarAlignment || "center";
     const searchStyle = settings.taskbarSearchStyle || "box";
     const isSearchVisible = searchStyle !== "hide";
     const magnificationPct = Math.round(
@@ -2177,7 +2186,7 @@ export const ProjectOdion: React.FC<ProjectOdionProps> = ({ navigate, routeState
             Personalization
           </h1>
           <p style={{ color: palette.textMuted }} className="text-[13px] mt-1">
-            Themes, Spotlight background, and Dockbar customization
+            Themes, Spotlight background, Dockbar, and Menubar customization
           </p>
         </div>
 
@@ -2655,8 +2664,7 @@ export const ProjectOdion: React.FC<ProjectOdionProps> = ({ navigate, routeState
             className={`rounded-[8px] overflow-hidden border-0 outline-none transition-shadow ${
               highlightedSettingKey === "floating-taskbar" ||
               highlightedSettingKey === "auto-hide-taskbar" ||
-              highlightedSettingKey === "taskbar-location" ||
-              highlightedSettingKey === "taskbar-alignment"
+              highlightedSettingKey === "taskbar-location"
                 ? "ring-2 ring-[#0067b8] dark:ring-[#4cc2ff]"
                 : ""
             }`}
@@ -2666,7 +2674,7 @@ export const ProjectOdion: React.FC<ProjectOdionProps> = ({ navigate, routeState
               <div className="min-w-0">
                 <h3 className="text-[13.5px] font-medium">Dockbar appearance</h3>
                 <div style={{ color: palette.textMuted }} className="text-[12px]">
-                  Customize Dockbar floating style, auto-hide, screen position, and alignment
+                  Customize Dockbar floating style, auto-hide, and screen position
                 </div>
               </div>
             </div>
@@ -2743,42 +2751,7 @@ export const ProjectOdion: React.FC<ProjectOdionProps> = ({ navigate, routeState
                     taskbarLocation === loc.value,
                     () => updateSetting("taskbarLocation", loc.value),
                     loc.value,
-                    taskbarAlignment,
-                  ),
-                )}
-              </div>
-            </div>
-
-            <div
-              style={{ borderTop: `0.5px solid ${palette.divider}` }}
-              className="pl-11 pr-4 py-3 space-y-3"
-            >
-              <div className="flex items-center gap-3 min-w-0">
-                <Columns2 className="w-[17px] h-[17px] text-black dark:text-white shrink-0" />
-                <div className="min-w-0">
-                  <div className="text-[13.5px] font-medium">Dockbar alignment</div>
-                  <div style={{ color: palette.textMuted }} className="text-[12px]">
-                    Choose how app icons align on the Dockbar
-                  </div>
-                </div>
-              </div>
-              <div
-                role="group"
-                aria-label="Dockbar alignment"
-                className="pl-[29px] grid grid-cols-2 sm:grid-cols-4 gap-3.5"
-              >
-                {(
-                  [
-                    { value: "center", label: "Center" },
-                    { value: "left", label: "Left" },
-                  ] as const
-                ).map((align) =>
-                  renderTaskbarPreviewCard(
-                    align.label,
-                    taskbarAlignment === align.value,
-                    () => updateSetting("taskbarAlignment", align.value),
-                    taskbarLocation,
-                    align.value,
+                    "center",
                   ),
                 )}
               </div>
@@ -3014,6 +2987,213 @@ export const ProjectOdion: React.FC<ProjectOdionProps> = ({ navigate, routeState
                 <span>Large (2.00×)</span>
               </div>
             </div>
+          </div>
+        </section>
+
+        {/* <block 3.5> Menubar */}
+        <section className="space-y-2.5" aria-label="Menubar">
+          <h2 className="text-[15px] font-semibold">Menubar</h2>
+
+          <div
+            data-odion-block="true"
+            data-odion-setting="auto-hide-menubar"
+            style={borderlessBlockStyle}
+            className={`rounded-[8px] px-4 py-3.5 flex items-center justify-between gap-4 border-0 outline-none transition-shadow ${
+              highlightedSettingKey === "auto-hide-menubar"
+                ? "ring-2 ring-[#0067b8] dark:ring-[#4cc2ff]"
+                : ""
+            }`}
+          >
+            <div className="flex items-center gap-3 min-w-0">
+              <EyeOff className="w-[18px] h-[18px] text-black dark:text-white shrink-0" />
+              <div className="min-w-0">
+                <div className="text-[13.5px] font-medium">Auto-hide Menubar</div>
+                <div style={{ color: palette.textMuted }} className="text-[12px]">
+                  Automatically hide the Menubar when not in use and reveal it on top-edge hover
+                </div>
+              </div>
+            </div>
+            <WinUIToggleSwitch
+              checked={Boolean(settings.autoHideMenuBar)}
+              label="Auto-hide Menubar"
+              onToggle={() => updateSetting("autoHideMenuBar", !settings.autoHideMenuBar)}
+            />
+          </div>
+
+          <div
+            data-odion-block="true"
+            data-odion-setting="menubar-icons"
+            style={borderlessBlockStyle}
+            className={`rounded-[8px] overflow-hidden border-0 outline-none transition-shadow ${
+              highlightedSettingKey === "menubar-icons"
+                ? "ring-2 ring-[#0067b8] dark:ring-[#4cc2ff]"
+                : ""
+            }`}
+          >
+            <button
+              type="button"
+              aria-expanded={isMenuBarIconsExpanded}
+              onClick={() => setIsMenuBarIconsExpanded((prev) => !prev)}
+              className="w-full px-4 py-3.5 flex items-center justify-between gap-3 hover:bg-black/[0.03] dark:hover:bg-white/[0.05] transition-colors cursor-pointer border-none bg-transparent text-left"
+            >
+              <div className="flex items-center gap-3 min-w-0">
+                <Menu className="w-[18px] h-[18px] text-black dark:text-white shrink-0" />
+                <div className="min-w-0">
+                  <h3 className="text-[13.5px] font-medium">Menubar icons</h3>
+                  <div style={{ color: palette.textMuted }} className="text-[12px]">
+                    Choose which items appear on the Menubar
+                  </div>
+                </div>
+              </div>
+              {isMenuBarIconsExpanded ? (
+                <ChevronDown className="w-4 h-4 shrink-0 text-black/70 dark:text-white/70" />
+              ) : (
+                <ChevronRight className="w-4 h-4 shrink-0 text-black/70 dark:text-white/70" />
+              )}
+            </button>
+
+            {isMenuBarIconsExpanded && (
+              <div>
+                <div
+                  style={{ borderTop: `0.5px solid ${palette.divider}` }}
+                  className="pl-11 pr-4 py-3 flex items-center justify-between gap-4"
+                >
+                  <div className="flex items-center gap-3 min-w-0">
+                    {settings.refreshedSearchIcon !== false ? (
+                      <img
+                        src={searchIconSrc}
+                        alt=""
+                        aria-hidden="true"
+                        className="w-[17px] h-[17px] object-contain shrink-0"
+                      />
+                    ) : (
+                      <FluentSearchIcon className="w-[17px] h-[17px] text-black dark:text-white shrink-0" />
+                    )}
+                    <span className="text-[13.5px] font-medium truncate">Search</span>
+                  </div>
+                  <WinUISelect
+                    aria-label="Menubar Search"
+                    value={settings.menuBarSearch === false ? "hide" : "show"}
+                    onChange={(e) => updateSetting("menuBarSearch", e.target.value === "show")}
+                    className="h-8 text-[13px] cursor-pointer"
+                  >
+                    <option value="hide">Hide</option>
+                    <option value="show">Show</option>
+                  </WinUISelect>
+                </div>
+
+                <div
+                  style={{ borderTop: `0.5px solid ${palette.divider}` }}
+                  className="pl-11 pr-4 py-3 flex items-center justify-between gap-4"
+                >
+                  <div className="flex items-center gap-3 min-w-0">
+                    <AppWindow className="w-[17px] h-[17px] text-black dark:text-white shrink-0" />
+                    <span className="text-[13.5px] font-medium truncate">App title</span>
+                  </div>
+                  <WinUISelect
+                    aria-label="App title"
+                    value={settings.menuBarAppTitle === false ? "hide" : "show"}
+                    onChange={(e) => updateSetting("menuBarAppTitle", e.target.value === "show")}
+                    className="h-8 text-[13px] cursor-pointer"
+                  >
+                    <option value="hide">Hide</option>
+                    <option value="show">Show</option>
+                  </WinUISelect>
+                </div>
+
+                <div
+                  style={{ borderTop: `0.5px solid ${palette.divider}` }}
+                  className="pl-11 pr-4 py-3 flex items-center justify-between gap-4"
+                >
+                  <div className="flex items-center gap-3 min-w-0">
+                    <span
+                      aria-hidden="true"
+                      className="w-[17px] h-[17px] inline-flex items-center justify-center shrink-0"
+                    >
+                      <TaskbarWeatherIcon
+                        temp={25}
+                        condition="partly"
+                        isDay
+                        className="w-[17px] h-[17px]"
+                      />
+                    </span>
+                    <span className="text-[13.5px] font-medium truncate">Widgets</span>
+                  </div>
+                  <WinUISelect
+                    aria-label="Menubar Widgets"
+                    value={settings.menuBarWidgetsStyle || "details"}
+                    onChange={(e) =>
+                      updateSetting(
+                        "menuBarWidgetsStyle",
+                        e.target.value as "hide" | "icon" | "details",
+                      )
+                    }
+                    className="h-8 text-[13px] cursor-pointer"
+                  >
+                    <option value="hide">Hide</option>
+                    <option value="icon">Icon only</option>
+                    <option value="details">Icon and details</option>
+                  </WinUISelect>
+                </div>
+
+                <div
+                  style={{ borderTop: `0.5px solid ${palette.divider}` }}
+                  className="pl-11 pr-4 py-3 flex items-center justify-between gap-4"
+                >
+                  <div className="flex items-center gap-3 min-w-0">
+                    <Volume2 className="w-[17px] h-[17px] text-black dark:text-white shrink-0" />
+                    <span className="text-[13.5px] font-medium truncate">Tray icons</span>
+                  </div>
+                  <WinUISelect
+                    aria-label="Tray icons"
+                    value={settings.menuBarTrayIcons === false ? "hide" : "show"}
+                    onChange={(e) => updateSetting("menuBarTrayIcons", e.target.value === "show")}
+                    className="h-8 text-[13px] cursor-pointer"
+                  >
+                    <option value="hide">Hide</option>
+                    <option value="show">Show</option>
+                  </WinUISelect>
+                </div>
+
+                <div
+                  style={{ borderTop: `0.5px solid ${palette.divider}` }}
+                  className="pl-11 pr-4 py-3 flex items-center justify-between gap-4"
+                >
+                  <div className="flex items-center gap-3 min-w-0">
+                    <Clock className="w-[17px] h-[17px] text-black dark:text-white shrink-0" />
+                    <span className="text-[13.5px] font-medium truncate">Date and time</span>
+                  </div>
+                  <WinUISelect
+                    aria-label="Date and time"
+                    value={settings.menuBarDateTime === false ? "hide" : "show"}
+                    onChange={(e) => updateSetting("menuBarDateTime", e.target.value === "show")}
+                    className="h-8 text-[13px] cursor-pointer"
+                  >
+                    <option value="hide">Hide</option>
+                    <option value="show">Show</option>
+                  </WinUISelect>
+                </div>
+
+                <div
+                  style={{ borderTop: `0.5px solid ${palette.divider}` }}
+                  className="pl-11 pr-4 py-3 flex items-center justify-between gap-4"
+                >
+                  <div className="flex items-center gap-3 min-w-0">
+                    <User className="w-[17px] h-[17px] text-black dark:text-white shrink-0" />
+                    <span className="text-[13.5px] font-medium truncate">User profile</span>
+                  </div>
+                  <WinUISelect
+                    aria-label="User profile"
+                    value={settings.menuBarUserProfile === false ? "hide" : "show"}
+                    onChange={(e) => updateSetting("menuBarUserProfile", e.target.value === "show")}
+                    className="h-8 text-[13px] cursor-pointer"
+                  >
+                    <option value="hide">Hide</option>
+                    <option value="show">Show</option>
+                  </WinUISelect>
+                </div>
+              </div>
+            )}
           </div>
         </section>
 

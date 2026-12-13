@@ -228,13 +228,24 @@ export const ODION_SEARCH_OPTIONS: OdionSearchOption[] = [
     focusKey: "taskbar-location",
   },
   {
-    id: "pers-taskbar-alignment",
-    title: "Dockbar alignment",
-    subtitle: "Align Dockbar icons to Center or Left",
+    id: "pers-auto-hide-menubar",
+    title: "Auto-hide Menubar",
+    subtitle: "Automatically hide the Menubar when not in use and reveal it on top-edge hover",
     section: "personalization",
-    sectionLabel: "Personalization · Dockbar",
-    keywords: "dockbar dock task dock taskbar alignment center left begin start menu",
-    focusKey: "taskbar-alignment",
+    sectionLabel: "Personalization · Menubar",
+    keywords: "auto hide autohide menubar menu bar top bar hide edge hover",
+    focusKey: "auto-hide-menubar",
+  },
+  {
+    id: "pers-menubar-icons",
+    title: "Menubar icons",
+    subtitle:
+      "Show or hide Search, App title, Widgets, Tray icons, Date and time, and User profile",
+    section: "personalization",
+    sectionLabel: "Personalization · Menubar",
+    keywords:
+      "menubar menu bar top bar icons search app title widgets tray icons date time user profile",
+    focusKey: "menubar-icons",
   },
   {
     id: "pers-taskbar-search",

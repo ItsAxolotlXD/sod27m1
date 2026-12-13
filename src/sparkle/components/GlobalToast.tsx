@@ -17,6 +17,7 @@ import { TOAST_NOTIFICATION_SOUND_SRC } from "../constants/assets";
 import {
   FLOAT_BAR_BOTTOM_GAP_PX,
   MOBILE_TASKBAR_HEIGHT_PX,
+  REIMAGINED_TOP_BAR_HEIGHT_PX,
   getTaskbarThicknessPx,
   useSettings,
 } from "../hooks/useSettings";
@@ -57,8 +58,11 @@ export const GlobalToast: React.FC = () => {
   const isLightMode = settings.theme === "light";
   const isWindowsMode = settings.windowsMode !== false;
   const isMobileMode = Boolean(settings.mobileMode);
+  const isReimaginedDockbar = isWindowsMode && !isMobileMode && Boolean(settings.reimaginedDockbar);
   const taskbarLocation = isMobileMode ? "bottom" : settings.taskbarLocation || "bottom";
-  const isFloating = !isMobileMode && Boolean(settings.floatBar);
+  const effectiveMenuBarHeight =
+    isReimaginedDockbar && !settings.autoHideMenuBar ? REIMAGINED_TOP_BAR_HEIGHT_PX : 0;
+  const isFloating = !isMobileMode && !isReimaginedDockbar && Boolean(settings.floatBar);
   const isTaskDockAutoHidden = !isMobileMode && Boolean(settings.autoHideTaskDock);
   const taskbarThickness = isMobileMode
     ? MOBILE_TASKBAR_HEIGHT_PX
@@ -72,7 +76,7 @@ export const GlobalToast: React.FC = () => {
     : isMobileMode
       ? { bottom: `${MOBILE_TASKBAR_HEIGHT_PX + 12}px`, right: "12px" }
       : taskbarLocation === "top"
-        ? { top: `${taskbarClearance}px`, right: "14px" }
+        ? { top: `${effectiveMenuBarHeight + taskbarClearance}px`, right: "14px" }
         : taskbarLocation === "right"
           ? { bottom: "14px", right: `${taskbarClearance}px` }
           : taskbarLocation === "bottom"

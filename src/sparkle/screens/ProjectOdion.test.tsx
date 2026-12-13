@@ -319,10 +319,10 @@ describe("ProjectOdion", () => {
     expect(taskbarAppearanceBlock).toBeTruthy();
     expect(
       within(taskbarAppearanceBlock).getByText(
-        "Customize Dockbar floating style, auto-hide, screen position, and alignment",
+        "Customize Dockbar floating style, auto-hide, and screen position",
       ),
     ).toBeInTheDocument();
-    expect(taskbarAppearanceBlock.querySelectorAll(".pl-11").length).toBe(5);
+    expect(taskbarAppearanceBlock.querySelectorAll(".pl-11").length).toBe(4);
 
     // Dockbar icons block renders header description + indented icons without row descriptions
     const taskbarIconsBlock = screen
@@ -400,17 +400,13 @@ describe("ProjectOdion", () => {
       ).toBe(true);
     });
 
-    // Dockbar appearance previews + toggles
+    // Dockbar appearance previews + toggles (Dockbar alignment removed)
+    expect(screen.queryByRole("group", { name: "Dockbar alignment" })).toBeNull();
     fireEvent.click(screen.getByRole("switch", { name: "Floating Dockbar" }));
     fireEvent.click(screen.getByRole("switch", { name: "Auto-hide Dockbar" }));
     fireEvent.click(
       within(screen.getByRole("group", { name: "Dockbar location" })).getByRole("button", {
         name: "Top",
-      }),
-    );
-    fireEvent.click(
-      within(screen.getByRole("group", { name: "Dockbar alignment" })).getByRole("button", {
-        name: "Left",
       }),
     );
 
@@ -439,11 +435,25 @@ describe("ProjectOdion", () => {
     await selectWinUIOption("Widgets", "Icon only");
     await selectWinUIOption("Direct Command", "Hide");
 
-    // Dockbar magnification toggle & size slider in Personalization
-    fireEvent.click(screen.getByRole("switch", { name: "Dockbar magnification" }));
+    // Dockbar magnification toggle & size slider in Personalization (enabled by default with Reimagined Dockbar)
+    const persMagSwitch = screen.getByRole("switch", { name: "Dockbar magnification" });
+    expect(persMagSwitch.getAttribute("aria-checked")).toBe("true");
+    fireEvent.click(persMagSwitch);
+    expect(persMagSwitch.getAttribute("aria-checked")).toBe("false");
+    fireEvent.click(persMagSwitch);
+    expect(persMagSwitch.getAttribute("aria-checked")).toBe("true");
     fireEvent.change(screen.getByRole("slider", { name: "Magnification size" }), {
       target: { value: "180" },
     });
+
+    // Menubar options below Dockbar: Auto-hide Menubar + Menubar icons dropdowns
+    fireEvent.click(screen.getByRole("switch", { name: "Auto-hide Menubar" }));
+    await selectWinUIOption("Menubar Search", "Hide");
+    await selectWinUIOption("App title", "Hide");
+    await selectWinUIOption("Menubar Widgets", "Icon only");
+    await selectWinUIOption("Tray icons", "Hide");
+    await selectWinUIOption("Date and time", "Hide");
+    await selectWinUIOption("User profile", "Hide");
 
     await waitFor(() => {
       const saved = JSON.parse(localStorage.getItem("waves_system_settings") || "{}") as {
@@ -454,13 +464,19 @@ describe("ProjectOdion", () => {
         floatBar?: boolean;
         autoHideTaskDock?: boolean;
         taskbarLocation?: string;
-        taskbarAlignment?: string;
         taskbarSearchStyle?: string;
         taskbarTaskView?: boolean;
         taskbarWidgetsStyle?: string;
         taskbarDirectCommand?: boolean;
         dockbarMagnification?: boolean;
         dockbarMagnificationScale?: number;
+        autoHideMenuBar?: boolean;
+        menuBarSearch?: boolean;
+        menuBarAppTitle?: boolean;
+        menuBarWidgetsStyle?: string;
+        menuBarTrayIcons?: boolean;
+        menuBarDateTime?: boolean;
+        menuBarUserProfile?: boolean;
       };
       expect(saved.theme).toBe("light");
       expect(saved.windowsWallpaper).toBe("spotlight-collection");
@@ -469,13 +485,19 @@ describe("ProjectOdion", () => {
       expect(saved.floatBar).toBe(false);
       expect(saved.autoHideTaskDock).toBe(true);
       expect(saved.taskbarLocation).toBe("top");
-      expect(saved.taskbarAlignment).toBe("left");
       expect(saved.taskbarSearchStyle).toBe("button");
       expect(saved.taskbarTaskView).toBe(false);
       expect(saved.taskbarWidgetsStyle).toBe("icon");
       expect(saved.taskbarDirectCommand).toBe(false);
       expect(saved.dockbarMagnification).toBe(true);
       expect(saved.dockbarMagnificationScale).toBe(1.8);
+      expect(saved.autoHideMenuBar).toBe(true);
+      expect(saved.menuBarSearch).toBe(false);
+      expect(saved.menuBarAppTitle).toBe(false);
+      expect(saved.menuBarWidgetsStyle).toBe("icon");
+      expect(saved.menuBarTrayIcons).toBe(false);
+      expect(saved.menuBarDateTime).toBe(false);
+      expect(saved.menuBarUserProfile).toBe(false);
     });
 
     // Reset to defaults restores defaults and hides Spotlight collection block again
@@ -489,13 +511,19 @@ describe("ProjectOdion", () => {
         floatBar?: boolean;
         autoHideTaskDock?: boolean;
         taskbarLocation?: string;
-        taskbarAlignment?: string;
         taskbarSearchStyle?: string;
         taskbarTaskView?: boolean;
         taskbarWidgetsStyle?: string;
         taskbarDirectCommand?: boolean;
         dockbarMagnification?: boolean;
         dockbarMagnificationScale?: number;
+        autoHideMenuBar?: boolean;
+        menuBarSearch?: boolean;
+        menuBarAppTitle?: boolean;
+        menuBarWidgetsStyle?: string;
+        menuBarTrayIcons?: boolean;
+        menuBarDateTime?: boolean;
+        menuBarUserProfile?: boolean;
       };
       expect(saved.theme).toBe("light");
       expect(saved.windowsWallpaper).toBe("bubbly-glass-light");
@@ -504,13 +532,19 @@ describe("ProjectOdion", () => {
       expect(saved.floatBar).toBe(true);
       expect(saved.autoHideTaskDock).toBe(false);
       expect(saved.taskbarLocation).toBe("bottom");
-      expect(saved.taskbarAlignment).toBe("center");
       expect(saved.taskbarSearchStyle).toBe("box");
       expect(saved.taskbarTaskView).toBe(true);
       expect(saved.taskbarWidgetsStyle).toBe("details");
       expect(saved.taskbarDirectCommand).toBe(true);
-      expect(saved.dockbarMagnification).toBe(false);
-      expect(saved.dockbarMagnificationScale).toBe(1.5);
+      expect(saved.dockbarMagnification).toBe(true);
+      expect(saved.dockbarMagnificationScale).toBe(2);
+      expect(saved.autoHideMenuBar).toBe(false);
+      expect(saved.menuBarSearch).toBe(true);
+      expect(saved.menuBarAppTitle).toBe(true);
+      expect(saved.menuBarWidgetsStyle).toBe("details");
+      expect(saved.menuBarTrayIcons).toBe(true);
+      expect(saved.menuBarDateTime).toBe(true);
+      expect(saved.menuBarUserProfile).toBe(true);
     });
     expect(screen.queryByRole("heading", { name: "Spotlight collection" })).toBeNull();
   }, 15000);
@@ -808,6 +842,8 @@ describe("ProjectOdion", () => {
 
     // Toggle Dockbar Magnification and adjust its magnification size slider
     const magSwitch = screen.getByRole("switch", { name: "Dockbar Magnification" });
+    expect(magSwitch.getAttribute("aria-checked")).toBe("true");
+    fireEvent.click(magSwitch);
     expect(magSwitch.getAttribute("aria-checked")).toBe("false");
     fireEvent.click(magSwitch);
     expect(magSwitch.getAttribute("aria-checked")).toBe("true");

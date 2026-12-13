@@ -49,6 +49,9 @@ describe("WindowsTaskbar Start Search UI, NaturalLanguageSearchIndex & DynamicSe
   beforeEach(() => {
     localStorage.clear();
     updateGlobalSetting("mobileMode", false);
+    updateGlobalSetting("reimaginedDockbar", false);
+    updateGlobalSetting("dockbarMagnification", false);
+    updateGlobalSetting("dockbarMagnificationScale", 1.5);
     updateGlobalSetting("naturalLanguageSearchIndex", true);
     updateGlobalSetting("dynamicSearchPreviews", true);
     updateGlobalSetting("searchResultActions", true);

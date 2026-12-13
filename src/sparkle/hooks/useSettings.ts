@@ -116,6 +116,14 @@ export interface SystemSettings {
   dockbarMagnification: boolean;
   dockbarMagnificationScale: number;
   reimaginedDockbar: boolean;
+  reimaginedDockbarVersion?: number;
+  autoHideMenuBar: boolean;
+  menuBarSearch: boolean;
+  menuBarAppTitle: boolean;
+  menuBarWidgetsStyle: "hide" | "icon" | "details";
+  menuBarTrayIcons: boolean;
+  menuBarDateTime: boolean;
+  menuBarUserProfile: boolean;
   charmsBar: boolean;
   dreamScene: boolean;
   dreamScenePaused: boolean;
@@ -236,9 +244,17 @@ export const DEFAULT_SETTINGS: SystemSettings = {
   taskbarAlignment: "center",
   taskbarLocation: "bottom",
   autoHideTaskDock: false,
-  dockbarMagnification: false,
-  dockbarMagnificationScale: 1.5,
-  reimaginedDockbar: false,
+  dockbarMagnification: true,
+  dockbarMagnificationScale: 2,
+  reimaginedDockbar: true,
+  reimaginedDockbarVersion: 2,
+  autoHideMenuBar: false,
+  menuBarSearch: true,
+  menuBarAppTitle: true,
+  menuBarWidgetsStyle: "details",
+  menuBarTrayIcons: true,
+  menuBarDateTime: true,
+  menuBarUserProfile: true,
   charmsBar: true,
   dreamScene: false,
   dreamScenePaused: false,
@@ -617,18 +633,51 @@ export const getStoredSettings = (): SystemSettings => {
         autoHideTaskDock:
           typeof parsed.autoHideTaskDock === "boolean" ? parsed.autoHideTaskDock : false,
         dockbarMagnification:
-          typeof parsed.dockbarMagnification === "boolean"
-            ? parsed.dockbarMagnification
-            : DEFAULT_SETTINGS.dockbarMagnification,
+          parsed.reimaginedDockbarVersion === 2
+            ? typeof parsed.dockbarMagnification === "boolean"
+              ? parsed.dockbarMagnification
+              : DEFAULT_SETTINGS.dockbarMagnification
+            : true,
         dockbarMagnificationScale:
-          typeof parsed.dockbarMagnificationScale === "number" &&
-          Number.isFinite(parsed.dockbarMagnificationScale)
-            ? Math.max(1.15, Math.min(2, Number(parsed.dockbarMagnificationScale.toFixed(2))))
-            : DEFAULT_SETTINGS.dockbarMagnificationScale,
+          parsed.reimaginedDockbarVersion === 2
+            ? typeof parsed.dockbarMagnificationScale === "number" &&
+              Number.isFinite(parsed.dockbarMagnificationScale)
+              ? Math.max(1.15, Math.min(2, Number(parsed.dockbarMagnificationScale.toFixed(2))))
+              : DEFAULT_SETTINGS.dockbarMagnificationScale
+            : 2,
         reimaginedDockbar:
-          typeof parsed.reimaginedDockbar === "boolean"
+          parsed.reimaginedDockbarVersion === 2 && typeof parsed.reimaginedDockbar === "boolean"
             ? parsed.reimaginedDockbar
             : DEFAULT_SETTINGS.reimaginedDockbar,
+        reimaginedDockbarVersion: 2,
+        autoHideMenuBar:
+          typeof parsed.autoHideMenuBar === "boolean"
+            ? parsed.autoHideMenuBar
+            : DEFAULT_SETTINGS.autoHideMenuBar,
+        menuBarSearch:
+          typeof parsed.menuBarSearch === "boolean"
+            ? parsed.menuBarSearch
+            : DEFAULT_SETTINGS.menuBarSearch,
+        menuBarAppTitle:
+          typeof parsed.menuBarAppTitle === "boolean"
+            ? parsed.menuBarAppTitle
+            : DEFAULT_SETTINGS.menuBarAppTitle,
+        menuBarWidgetsStyle:
+          parsed.menuBarWidgetsStyle === "hide" || parsed.menuBarWidgetsStyle === "icon"
+            ? parsed.menuBarWidgetsStyle
+            : "details",
+        menuBarTrayIcons:
+          typeof parsed.menuBarTrayIcons === "boolean"
+            ? parsed.menuBarTrayIcons
+            : DEFAULT_SETTINGS.menuBarTrayIcons,
+        menuBarDateTime:
+          typeof parsed.menuBarDateTime === "boolean"
+            ? parsed.menuBarDateTime
+            : DEFAULT_SETTINGS.menuBarDateTime,
+        menuBarUserProfile:
+          typeof parsed.menuBarUserProfile === "boolean"
+            ? parsed.menuBarUserProfile
+            : DEFAULT_SETTINGS.menuBarUserProfile,
         dreamScene:
           typeof parsed.dreamScene === "boolean" ? parsed.dreamScene : DEFAULT_SETTINGS.dreamScene,
         dreamScenePaused:
@@ -797,6 +846,7 @@ export const applySystemSettings = (settings: SystemSettings) => {
     Boolean(settings.dockbarMagnification),
   );
   document.documentElement.dataset.reimaginedDockbar = String(Boolean(settings.reimaginedDockbar));
+  document.documentElement.dataset.autoHideMenuBar = String(Boolean(settings.autoHideMenuBar));
   document.documentElement.dataset.dreamScene = String(Boolean(settings.dreamScene));
 
   // App Theme Mode (Ban ngày / Ban đêm - Ban đêm là mặc định)
@@ -1209,6 +1259,7 @@ export const updateGlobalSetting = <K extends keyof SystemSettings>(
     naturalLanguageSearchIndexVersion: 1,
     dynamicSearchPreviewsVersion: 1,
     animateWindowsVersion: 2,
+    reimaginedDockbarVersion: 2,
   };
   draftSettingsStore = { ...settingsStore };
   try {
@@ -1314,6 +1365,7 @@ export const updateMultipleSettings = (newSettings: Partial<SystemSettings>) => 
     naturalLanguageSearchIndexVersion: 1,
     dynamicSearchPreviewsVersion: 1,
     animateWindowsVersion: 2,
+    reimaginedDockbarVersion: 2,
   };
   draftSettingsStore = { ...settingsStore };
   try {

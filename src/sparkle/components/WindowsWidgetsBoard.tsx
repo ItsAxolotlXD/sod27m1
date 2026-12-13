@@ -2210,8 +2210,7 @@ export const WindowsWidgetsBoard: React.FC<WindowsWidgetsBoardProps> = ({
   const isLightMode = settings.theme === "light";
   const isMobileMode = Boolean(settings.mobileMode);
   const isReimaginedDockbar = !isMobileMode && Boolean(settings.reimaginedDockbar);
-  const taskbarLocation =
-    isMobileMode || isReimaginedDockbar ? "bottom" : settings.taskbarLocation || "bottom";
+  const taskbarLocation = isMobileMode ? "bottom" : settings.taskbarLocation || "bottom";
   const taskbarThickness = isMobileMode
     ? MOBILE_TASKBAR_HEIGHT_PX
     : getTaskbarThicknessPx(settings.taskbarScale, isTaskbarFloating, taskbarLocation);
@@ -2618,26 +2617,34 @@ export const WindowsWidgetsBoard: React.FC<WindowsWidgetsBoardProps> = ({
             top: isMobileMode
               ? `${MOBILE_TOP_BAR_HEIGHT_PX + 8}px`
               : isReimaginedDockbar
-                ? `${REIMAGINED_TOP_BAR_HEIGHT_PX + 10}px`
+                ? taskbarLocation === "top"
+                  ? `${REIMAGINED_TOP_BAR_HEIGHT_PX + taskbarThickness + taskbarBottomGap + 12}px`
+                  : `${REIMAGINED_TOP_BAR_HEIGHT_PX + 10}px`
                 : taskbarLocation === "top"
                   ? `${taskbarThickness + taskbarBottomGap + 12}px`
                   : undefined,
             width: isMobileMode
               ? "calc(100vw - 20px)"
               : taskbarLocation === "left" || taskbarLocation === "right"
-                ? `min(540px, calc(100vw - ${taskbarThickness + taskbarBottomGap + 28}px))`
-                : "min(540px, calc(100vw - 28px))",
+                ? `min(432px, calc(100vw - ${taskbarThickness + taskbarBottomGap + 28}px))`
+                : "min(432px, calc(100vw - 28px))",
             maxHeight: isMobileMode
               ? `calc(100vh - ${MOBILE_TOP_BAR_HEIGHT_PX + MOBILE_TASKBAR_HEIGHT_PX + 16}px)`
               : isReimaginedDockbar
-                ? `calc(100vh - ${REIMAGINED_TOP_BAR_HEIGHT_PX + taskbarThickness + taskbarBottomGap + 24}px)`
+                ? `calc(100vh - ${
+                    REIMAGINED_TOP_BAR_HEIGHT_PX +
+                    (taskbarLocation === "left" || taskbarLocation === "right"
+                      ? 0
+                      : taskbarThickness + taskbarBottomGap) +
+                    24
+                  }px)`
                 : taskbarLocation === "left" || taskbarLocation === "right"
                   ? "calc(100vh - 28px)"
                   : `calc(100vh - ${taskbarThickness + taskbarBottomGap + 28}px)`,
             zIndex: 8995,
             backgroundColor: "transparent",
           }}
-          className="pointer-events-auto flex flex-col"
+          className="pointer-events-auto flex flex-col overflow-y-auto overflow-x-hidden no-scrollbar"
         >
           {/* Floating macOS-style transparent Widgets Pane (pinned widgets only, max 2 small widgets per row) */}
           <div
@@ -2650,8 +2657,11 @@ export const WindowsWidgetsBoard: React.FC<WindowsWidgetsBoardProps> = ({
                 setIsResizeMenuOpen(false);
               }
             }}
-            style={{ backgroundColor: "transparent" }}
-            className="relative w-full max-h-full overflow-y-auto overflow-x-hidden flex flex-col gap-3 select-none text-[#111827] dark:text-white pr-0.5 pb-1"
+            style={{
+              backgroundColor: "transparent",
+              zoom: isMobileMode ? 0.88 : 0.8,
+            }}
+            className="relative w-full flex flex-col gap-3 select-none text-[#111827] dark:text-white pr-0.5 pb-1"
           >
             {prefs.enabledWidgets.length === 0 ? (
               <div
@@ -2675,7 +2685,7 @@ export const WindowsWidgetsBoard: React.FC<WindowsWidgetsBoardProps> = ({
               <>
                 <div
                   data-testid="pinned-widgets-grid"
-                  className="grid grid-cols-2 sm:grid-cols-4 grid-flow-dense gap-3.5 auto-rows-[96px] items-stretch"
+                  className="grid grid-cols-2 sm:grid-cols-4 grid-flow-dense gap-3 auto-rows-[90px] items-stretch"
                 >
                   {prefs.enabledWidgets.map((wId) => {
                     const catTitle = WIDGET_CATALOG.find((c) => c.id === wId)?.title || wId;

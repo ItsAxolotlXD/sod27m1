@@ -22,7 +22,9 @@ export const EvaluationWatermark: React.FC<EvaluationWatermarkProps> = ({
   const isReimaginedDockbar = Boolean(
     settings.windowsMode && !isMobileMode && settings.reimaginedDockbar,
   );
-  const taskbarLocation = isReimaginedDockbar ? "bottom" : settings.taskbarLocation || "bottom";
+  const taskbarLocation = isMobileMode ? "bottom" : settings.taskbarLocation || "bottom";
+  const effectiveMenuBarHeight =
+    isReimaginedDockbar && !settings.autoHideMenuBar ? REIMAGINED_TOP_BAR_HEIGHT_PX : 0;
   const isTaskDockAutoHidden = !isMobileMode && Boolean(settings.autoHideTaskDock);
   const taskbarThickness = getTaskbarThicknessPx(
     settings.taskbarScale,
@@ -63,15 +65,15 @@ export const EvaluationWatermark: React.FC<EvaluationWatermarkProps> = ({
           ? `${
               isMobileMode
                 ? MOBILE_TOP_BAR_HEIGHT_PX + 8
-                : isReimaginedDockbar
-                  ? REIMAGINED_TOP_BAR_HEIGHT_PX + 8
-                  : taskbarLocation === "top"
-                    ? edgeOffset
+                : taskbarLocation === "top"
+                  ? effectiveMenuBarHeight + edgeOffset
+                  : isReimaginedDockbar && effectiveMenuBarHeight > 0
+                    ? effectiveMenuBarHeight + 8
                     : 14
             }px`
           : undefined,
         right: settings.windowsMode
-          ? `${isMobileMode ? 12 : !isReimaginedDockbar && taskbarLocation === "right" ? edgeOffset + 4 : 18}px`
+          ? `${isMobileMode ? 12 : taskbarLocation === "right" ? edgeOffset + 4 : 18}px`
           : undefined,
         fontFamily: "'Segoe UI Variable Text', 'Segoe UI', system-ui, sans-serif",
         color: "#ffffff",

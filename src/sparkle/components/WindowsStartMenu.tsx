@@ -406,8 +406,9 @@ export const WindowsStartMenu: React.FC<WindowsStartMenuProps> = ({
   const isLightMode = settings.theme === "light";
   const isMobileMode = Boolean(settings.mobileMode);
   const isReimaginedDockbar = !isMobileMode && Boolean(settings.reimaginedDockbar);
-  const taskbarLocation =
-    isMobileMode || isReimaginedDockbar ? "bottom" : settings.taskbarLocation || "bottom";
+  const taskbarLocation = isMobileMode ? "bottom" : settings.taskbarLocation || "bottom";
+  const effectiveMenuBarHeight =
+    isReimaginedDockbar && !settings.autoHideMenuBar ? REIMAGINED_TOP_BAR_HEIGHT_PX : 0;
   const taskbarThickness = isMobileMode
     ? MOBILE_TASKBAR_HEIGHT_PX
     : getTaskbarThicknessPx(settings.taskbarScale, isTaskbarFloating, taskbarLocation);
@@ -416,9 +417,7 @@ export const WindowsStartMenu: React.FC<WindowsStartMenuProps> = ({
     !isMobileMode && !isReimaginedDockbar && settings.taskbarAlignment === "left";
   const taskbarEdgeOffset = isMobileMode
     ? MOBILE_TASKBAR_HEIGHT_PX + 8
-    : taskbarThickness +
-      (isTaskbarFloating ? FLOAT_BAR_BOTTOM_GAP_PX : isReimaginedDockbar ? 8 : 0) +
-      8;
+    : taskbarThickness + (isTaskbarFloating ? FLOAT_BAR_BOTTOM_GAP_PX : 0) + 8;
   const menuRef = useRef<HTMLDivElement>(null);
   const searchBoxFormRef = useRef<HTMLFormElement>(null);
   const powerMenuRef = useRef<HTMLDivElement>(null);
@@ -1079,10 +1078,10 @@ export const WindowsStartMenu: React.FC<WindowsStartMenuProps> = ({
                 paddingBottom: taskbarLocation === "bottom" ? `${taskbarEdgeOffset}px` : undefined,
                 paddingTop: isMobileMode
                   ? `${MOBILE_TOP_BAR_HEIGHT_PX + 8}px`
-                  : isReimaginedDockbar
-                    ? `${REIMAGINED_TOP_BAR_HEIGHT_PX + 8}px`
-                    : taskbarLocation === "top"
-                      ? `${taskbarEdgeOffset}px`
+                  : taskbarLocation === "top"
+                    ? `${effectiveMenuBarHeight + taskbarEdgeOffset}px`
+                    : isReimaginedDockbar && effectiveMenuBarHeight > 0
+                      ? `${effectiveMenuBarHeight + 8}px`
                       : undefined,
                 paddingLeft: taskbarLocation === "left" ? `${taskbarEdgeOffset}px` : undefined,
                 paddingRight: taskbarLocation === "right" ? `${taskbarEdgeOffset}px` : undefined,
@@ -1117,7 +1116,13 @@ export const WindowsStartMenu: React.FC<WindowsStartMenuProps> = ({
                   maxHeight: isMobileMode
                     ? `calc(100vh - ${MOBILE_TOP_BAR_HEIGHT_PX + MOBILE_TASKBAR_HEIGHT_PX + 16}px)`
                     : isReimaginedDockbar
-                      ? `calc(100vh - ${REIMAGINED_TOP_BAR_HEIGHT_PX + taskbarEdgeOffset + 12}px)`
+                      ? `calc(100vh - ${
+                          effectiveMenuBarHeight +
+                          (taskbarLocation === "left" || taskbarLocation === "right"
+                            ? 16
+                            : taskbarEdgeOffset) +
+                          12
+                        }px)`
                       : "calc(100vh - 80px)",
                 }}
                 className={`pointer-events-auto w-full ${

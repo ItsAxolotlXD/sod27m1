@@ -342,7 +342,7 @@ describe("WindowsTaskbar Control Center Screensight & Tray Pinning", () => {
     expect(topBar).toBeInTheDocument();
     expect(topBar.style.height).toBe(`${REIMAGINED_TOP_BAR_HEIGHT_PX}px`);
     expect(REIMAGINED_TOP_BAR_HEIGHT_PX).toBeGreaterThanOrEqual(42);
-    expect(topBar.style.backgroundColor).toBe("rgba(226, 233, 243, 0.76)");
+    expect(topBar.style.backgroundColor).toBe("rgba(226, 233, 243, 0.4)");
     expect(topBar.style.backdropFilter).toBe("blur(36px) saturate(165%)");
     expect(topBar.className).toContain("border-0");
     expect(topBar.className).toContain("outline-none");
@@ -351,6 +351,9 @@ describe("WindowsTaskbar Control Center Screensight & Tray Pinning", () => {
     expect(topBar.style.boxShadow).toBe("none");
     expect(bottomDock.getAttribute("data-reimagined-dockbar")).toBe("true");
     expect(bottomDock.getAttribute("data-dock-magnification")).toBe("true");
+    expect(bottomDock.style.bottom).toBe("0px");
+    expect(bottomDock.style.borderRadius).toBe("14px 14px 0 0");
+    expect(bottomDock.style.backgroundColor).toBe("rgba(226, 233, 243, 0.4)");
 
     // Left zone: weather/widgets; Center zone: Search here + Active app pill (no outline); Right zone: quick settings, clock, profile circle
     const weatherBtn = topBar.querySelector("#btn-taskbar-weather")!;
@@ -380,6 +383,8 @@ describe("WindowsTaskbar Control Center Screensight & Tray Pinning", () => {
     expect(clockTray).toBeInTheDocument();
     expect(profileBtn).toBeInTheDocument();
     expect(profileBtn.className).toContain("rounded-full");
+    expect(profileBtn.className).toContain("bg-white/80");
+    expect(profileBtn.className).toContain("text-[#111827]");
 
     // Order check: weather (left) -> center pill -> quick settings -> clock -> circular profile avatar (right)
     expect(
@@ -490,5 +495,88 @@ describe("WindowsTaskbar Control Center Screensight & Tray Pinning", () => {
     expect(tooltip.getAttribute("data-tooltip-scale")).toBe("1.150");
     expect(tooltip.style.transform).toContain("scale(1.150)");
     expect(tooltip.style.transformOrigin).toBe("bottom center");
+  });
+
+  it("adapts Menubar Search pill and profile avatar to dark/light mode, supports Auto-hide Menubar & Menubar icons, and moves Reimagined Dockbar across top/left/right edges", async () => {
+    updateGlobalSetting("windowsMode", true);
+    updateGlobalSetting("reimaginedDockbar", true);
+    updateGlobalSetting("theme", "dark");
+    const { unmount } = renderTaskbar();
+
+    const topBar = document.getElementById("sodium-reimagined-topbar")!;
+    const centerPill = topBar.querySelector("#topbar-center-pill") as HTMLElement;
+    const centerSearchBtn = topBar.querySelector("#btn-topbar-center-search")!;
+    const activeAppBtn = topBar.querySelector("#btn-topbar-active-app")!;
+    const profileBtn = topBar.querySelector("#btn-topbar-user-profile")!;
+
+    expect(topBar.style.backgroundColor).toBe("rgba(28, 30, 36, 0.4)");
+    expect(centerPill.style.backgroundColor).toBe("rgba(255, 255, 255, 0.14)");
+    expect(centerSearchBtn.className).toContain("text-white/80");
+    expect(activeAppBtn.className).toContain("text-white");
+    expect(profileBtn.className).toContain("text-white");
+
+    // Auto-hide Menubar reveals on top-edge hotspot hover
+    act(() => {
+      updateGlobalSetting("autoHideMenuBar", true);
+    });
+    await waitFor(() => {
+      expect(topBar.getAttribute("data-auto-hidden")).toBe("true");
+    });
+    const menuHotspot = screen.getByTestId("menubar-edge-hotspot");
+    fireEvent.mouseEnter(menuHotspot);
+    expect(topBar.getAttribute("data-auto-hidden")).toBe("false");
+    fireEvent.mouseLeave(menuHotspot);
+    await waitFor(
+      () => {
+        expect(topBar.getAttribute("data-auto-hidden")).toBe("true");
+      },
+      { timeout: 1000 },
+    );
+
+    // Menubar icons toggles hide each item independently
+    act(() => {
+      updateGlobalSetting("autoHideMenuBar", false);
+      updateGlobalSetting("menuBarWidgetsStyle", "icon");
+    });
+    expect(topBar.querySelector("#btn-taskbar-weather")).toBeInTheDocument();
+    expect(topBar.querySelector("#btn-taskbar-weather")!.textContent).toBe("");
+
+    act(() => {
+      updateGlobalSetting("menuBarWidgetsStyle", "hide");
+      updateGlobalSetting("menuBarSearch", false);
+      updateGlobalSetting("menuBarAppTitle", false);
+      updateGlobalSetting("menuBarTrayIcons", false);
+      updateGlobalSetting("menuBarDateTime", false);
+      updateGlobalSetting("menuBarUserProfile", false);
+    });
+    expect(topBar.querySelector("#btn-taskbar-weather")).toBeNull();
+    expect(topBar.querySelector("#topbar-center-pill")).toBeNull();
+    expect(topBar.querySelector("#btn-taskbar-quick-settings")).toBeNull();
+    expect(topBar.querySelector("#btn-taskbar-clock-tray")).toBeNull();
+    expect(topBar.querySelector("#btn-topbar-user-profile")).toBeNull();
+
+    // Move Reimagined Dockbar to top, left, and right
+    const dock = document.getElementById("windows-taskbar")!;
+    act(() => {
+      updateGlobalSetting("taskbarLocation", "top");
+    });
+    expect(dock.style.top).toBe(`${REIMAGINED_TOP_BAR_HEIGHT_PX}px`);
+    expect(dock.style.borderRadius).toBe("0 0 14px 14px");
+
+    act(() => {
+      updateGlobalSetting("taskbarLocation", "left");
+    });
+    expect(dock.style.left).toBe("0px");
+    expect(dock.style.borderRadius).toBe("0 14px 14px 0");
+    expect(dock.className).toContain("flex-col");
+    expect(dock.querySelector('[data-dock-divider="true"]')?.className).toContain("h-[1px]");
+
+    act(() => {
+      updateGlobalSetting("taskbarLocation", "right");
+    });
+    expect(dock.style.right).toBe("0px");
+    expect(dock.style.borderRadius).toBe("14px 0 0 14px");
+
+    unmount();
   });
 });

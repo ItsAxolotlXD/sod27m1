@@ -121,6 +121,122 @@ interface WindowFrameProps {
 const MIN_WIDTH = 360;
 const MIN_HEIGHT = 260;
 
+interface AeroSnapPreviewOverlayProps {
+  animateWindows: boolean;
+  isMobileMode: boolean;
+  desktopMinX: number;
+  desktopMaxX: number;
+  desktopMinY: number;
+  desktopMaxY: number;
+  zIndex: number;
+  listenerRef: React.MutableRefObject<((zone: AeroSnapZone) => void) | null>;
+}
+
+const AeroSnapPreviewOverlay: React.FC<AeroSnapPreviewOverlayProps> = React.memo(
+  ({
+    animateWindows,
+    isMobileMode,
+    desktopMinX,
+    desktopMaxX,
+    desktopMinY,
+    desktopMaxY,
+    zIndex,
+    listenerRef,
+  }) => {
+    const [zone, setZone] = useState<AeroSnapZone>(null);
+
+    useEffect(() => {
+      listenerRef.current = setZone;
+      return () => {
+        if (listenerRef.current === setZone) {
+          listenerRef.current = null;
+        }
+      };
+    }, [listenerRef]);
+
+    const snapPreviewRect = useMemo(() => {
+      if (!zone || isMobileMode) return null;
+      const pad = 6;
+      const availW = Math.max(320, desktopMaxX - desktopMinX);
+      const availH = Math.max(240, desktopMaxY - desktopMinY);
+      if (zone === "top") {
+        return {
+          left: desktopMinX + pad,
+          top: desktopMinY + pad,
+          width: Math.max(120, availW - pad * 2),
+          height: Math.max(120, availH - pad * 2),
+        };
+      }
+      const leftW = Math.floor(availW / 2);
+      if (zone === "left") {
+        return {
+          left: desktopMinX + pad,
+          top: desktopMinY + pad,
+          width: Math.max(120, leftW - Math.round(pad * 1.5)),
+          height: Math.max(120, availH - pad * 2),
+        };
+      }
+      return {
+        left: desktopMinX + leftW + Math.round(pad * 0.5),
+        top: desktopMinY + pad,
+        width: Math.max(120, availW - leftW - Math.round(pad * 1.5)),
+        height: Math.max(120, availH - pad * 2),
+      };
+    }, [zone, isMobileMode, desktopMinX, desktopMaxX, desktopMinY, desktopMaxY]);
+
+    if (typeof document === "undefined") return null;
+
+    return createPortal(
+      <AnimatePresence>
+        {snapPreviewRect && (
+          <motion.div
+            key="aero-snap-preview"
+            data-aero-snap-preview={zone}
+            aria-hidden="true"
+            initial={
+              !animateWindows
+                ? {
+                    opacity: 1,
+                    left: snapPreviewRect.left,
+                    top: snapPreviewRect.top,
+                    width: snapPreviewRect.width,
+                    height: snapPreviewRect.height,
+                  }
+                : {
+                    opacity: 0,
+                    scale: 0.96,
+                    left: snapPreviewRect.left,
+                    top: snapPreviewRect.top,
+                    width: snapPreviewRect.width,
+                    height: snapPreviewRect.height,
+                  }
+            }
+            animate={{
+              opacity: 1,
+              scale: 1,
+              left: snapPreviewRect.left,
+              top: snapPreviewRect.top,
+              width: snapPreviewRect.width,
+              height: snapPreviewRect.height,
+            }}
+            exit={!animateWindows ? { opacity: 0 } : { opacity: 0, scale: 0.97 }}
+            transition={
+              !animateWindows ? { duration: 0 } : { duration: 0.12, ease: [0.16, 1, 0.3, 1] }
+            }
+            style={{
+              position: "fixed",
+              zIndex: Math.max(20, zIndex - 1),
+              pointerEvents: "none",
+            }}
+            className="rounded-[10px] border border-black/15 dark:border-white/25 bg-white/45 dark:bg-white/[0.12] backdrop-blur-xl shadow-[0_12px_36px_rgba(0,0,0,0.22)] ring-1 ring-white/30 dark:ring-white/10"
+          />
+        )}
+      </AnimatePresence>,
+      document.body,
+    );
+  },
+);
+
 const WindowFrameInner: React.FC<WindowFrameProps> = ({
   tab,
   windowState,
@@ -153,8 +269,11 @@ const WindowFrameInner: React.FC<WindowFrameProps> = ({
   const effectiveIsMaximized = isMobileMode ? true : canMaximize ? windowState.isMaximized : false;
   const effectiveIsMinimized = isMobileMode ? false : windowState.isMinimized;
   const isTaskDockAutoHidden = !isMobileMode && Boolean(settings.autoHideTaskDock);
-  const taskbarLocation =
-    isMobileMode || isReimaginedDockbar ? "bottom" : settings.taskbarLocation || "bottom";
+  const effectiveMenuBarHeight =
+    settings.windowsMode && isReimaginedDockbar && !settings.autoHideMenuBar
+      ? REIMAGINED_TOP_BAR_HEIGHT_PX
+      : 0;
+  const taskbarLocation = isMobileMode ? "bottom" : settings.taskbarLocation || "bottom";
   const taskbarThickness = isMobileMode
     ? MOBILE_TASKBAR_HEIGHT_PX
     : isTaskDockAutoHidden
@@ -254,11 +373,8 @@ const WindowFrameInner: React.FC<WindowFrameProps> = ({
       : baseDesktopMaxX;
   const desktopMinY = isMobileMode
     ? MOBILE_TOP_BAR_HEIGHT_PX
-    : settings.windowsMode && isReimaginedDockbar
-      ? REIMAGINED_TOP_BAR_HEIGHT_PX
-      : settings.windowsMode && taskbarLocation === "top"
-        ? taskbarOffset
-        : 0;
+    : effectiveMenuBarHeight +
+      (settings.windowsMode && taskbarLocation === "top" ? taskbarOffset : 0);
   const desktopMaxY = isMobileMode
     ? Math.max(MOBILE_TOP_BAR_HEIGHT_PX + 240, viewport.height - MOBILE_TASKBAR_HEIGHT_PX)
     : settings.windowsMode && taskbarLocation === "bottom"
@@ -286,12 +402,12 @@ const WindowFrameInner: React.FC<WindowFrameProps> = ({
     unmaximizedHeight?: number;
   } | null>(null);
 
-  const [snapPreviewZone, setSnapPreviewZone] = useState<AeroSnapZone>(null);
   const snapPreviewZoneRef = useRef<AeroSnapZone>(null);
+  const snapPreviewListenerRef = useRef<((zone: AeroSnapZone) => void) | null>(null);
   const updateSnapPreviewZone = useCallback((zone: AeroSnapZone) => {
     if (snapPreviewZoneRef.current !== zone) {
       snapPreviewZoneRef.current = zone;
-      setSnapPreviewZone(zone);
+      snapPreviewListenerRef.current?.(zone);
     }
   }, []);
 
@@ -329,6 +445,15 @@ const WindowFrameInner: React.FC<WindowFrameProps> = ({
       if (raf2) window.cancelAnimationFrame(raf2);
     };
   }, [isCommitSnap]);
+
+  useLayoutEffect(() => {
+    const frameEl = frameRef.current;
+    if (!frameEl) return;
+    if (dragRef.current?.active && liveDragTransformRef.current) {
+      const { tx, ty } = liveDragTransformRef.current;
+      frameEl.style.transform = `translate3d(${tx}px, ${ty}px, 0)`;
+    }
+  });
   const hasMergedTabBar =
     tab.route === "/file-explorer" ||
     tab.route.startsWith("/file-explorer/") ||
@@ -822,36 +947,6 @@ const WindowFrameInner: React.FC<WindowFrameProps> = ({
     ],
   );
 
-  const snapPreviewRect = useMemo(() => {
-    if (!snapPreviewZone || isMobileMode) return null;
-    const pad = 6;
-    const availW = Math.max(320, desktopMaxX - desktopMinX);
-    const availH = Math.max(240, desktopMaxY - desktopMinY);
-    if (snapPreviewZone === "top") {
-      return {
-        left: desktopMinX + pad,
-        top: desktopMinY + pad,
-        width: Math.max(120, availW - pad * 2),
-        height: Math.max(120, availH - pad * 2),
-      };
-    }
-    const leftW = Math.floor(availW / 2);
-    if (snapPreviewZone === "left") {
-      return {
-        left: desktopMinX + pad,
-        top: desktopMinY + pad,
-        width: Math.max(120, leftW - Math.round(pad * 1.5)),
-        height: Math.max(120, availH - pad * 2),
-      };
-    }
-    return {
-      left: desktopMinX + leftW + Math.round(pad * 0.5),
-      top: desktopMinY + pad,
-      width: Math.max(120, availW - leftW - Math.round(pad * 1.5)),
-      height: Math.max(120, availH - pad * 2),
-    };
-  }, [snapPreviewZone, isMobileMode, desktopMinX, desktopMaxX, desktopMinY, desktopMaxY]);
-
   const resizeHandles: Array<{ dir: ResizeDirection; className: string; cursor: string }> = [
     { dir: "n", className: "-top-[5px] left-3 right-3 h-[9px] z-[120]", cursor: "ns-resize" },
     { dir: "s", className: "-bottom-[5px] left-3 right-3 h-[10px] z-[120]", cursor: "ns-resize" },
@@ -948,44 +1043,19 @@ const WindowFrameInner: React.FC<WindowFrameProps> = ({
             }
       }
       animate={
-        isInteracting
-          ? { opacity: 1 }
-          : isHiddenOnDesktop
-            ? {
-                opacity: 0,
-                scale: 1,
-                x: 0,
-                y: 0,
-                ...(animateWindows && !isCommitSnap
-                  ? {
-                      left: computedLeft,
-                      top: computedTop,
-                      width: computedWidth,
-                      height: computedHeight,
-                    }
-                  : {}),
-              }
-            : effectiveIsMinimized
+        !animateWindows
+          ? isHiddenOnDesktop || effectiveIsMinimized
+            ? { opacity: 0 }
+            : { opacity: 1 }
+          : isInteracting
+            ? { opacity: 1 }
+            : isHiddenOnDesktop
               ? {
                   opacity: 0,
-                  scale: 0.72,
-                  x: 0,
-                  y: 110,
-                  ...(animateWindows && !isCommitSnap
-                    ? {
-                        left: computedLeft,
-                        top: computedTop,
-                        width: computedWidth,
-                        height: computedHeight,
-                      }
-                    : {}),
-                }
-              : {
-                  opacity: 1,
                   scale: 1,
                   x: 0,
                   y: 0,
-                  ...(animateWindows && !isCommitSnap
+                  ...(!isCommitSnap
                     ? {
                         left: computedLeft,
                         top: computedTop,
@@ -994,6 +1064,35 @@ const WindowFrameInner: React.FC<WindowFrameProps> = ({
                       }
                     : {}),
                 }
+              : effectiveIsMinimized
+                ? {
+                    opacity: 0,
+                    scale: 0.72,
+                    x: 0,
+                    y: 110,
+                    ...(!isCommitSnap
+                      ? {
+                          left: computedLeft,
+                          top: computedTop,
+                          width: computedWidth,
+                          height: computedHeight,
+                        }
+                      : {}),
+                  }
+                : {
+                    opacity: 1,
+                    scale: 1,
+                    x: 0,
+                    y: 0,
+                    ...(!isCommitSnap
+                      ? {
+                          left: computedLeft,
+                          top: computedTop,
+                          width: computedWidth,
+                          height: computedHeight,
+                        }
+                      : {}),
+                  }
       }
       exit={
         !animateWindows || isHiddenOnDesktop
@@ -1029,10 +1128,26 @@ const WindowFrameInner: React.FC<WindowFrameProps> = ({
         transformOrigin: "center center",
         ...(isInteracting
           ? {
-              left: resizeRef.current ? `${resizeRef.current.liveX}px` : `${computedLeft}px`,
-              top: resizeRef.current ? `${resizeRef.current.liveY}px` : `${computedTop}px`,
-              width: resizeRef.current ? `${resizeRef.current.liveW}px` : `${computedWidth}px`,
-              height: resizeRef.current ? `${resizeRef.current.liveH}px` : `${computedHeight}px`,
+              left: resizeRef.current
+                ? `${resizeRef.current.liveX}px`
+                : dragRef.current?.active
+                  ? `${dragRef.current.origX}px`
+                  : `${computedLeft}px`,
+              top: resizeRef.current
+                ? `${resizeRef.current.liveY}px`
+                : dragRef.current?.active
+                  ? `${dragRef.current.origY}px`
+                  : `${computedTop}px`,
+              width: resizeRef.current
+                ? `${resizeRef.current.liveW}px`
+                : dragRef.current?.active && dragRef.current.unmaximizedWidth
+                  ? `${dragRef.current.unmaximizedWidth}px`
+                  : `${computedWidth}px`,
+              height: resizeRef.current
+                ? `${resizeRef.current.liveH}px`
+                : dragRef.current?.active && dragRef.current.unmaximizedHeight
+                  ? `${dragRef.current.unmaximizedHeight}px`
+                  : `${computedHeight}px`,
               willChange: resizeRef.current ? "left, top, width, height" : "transform",
               ...(liveDragTransformRef.current
                 ? {
@@ -1046,7 +1161,9 @@ const WindowFrameInner: React.FC<WindowFrameProps> = ({
                 top: `${computedTop}px`,
                 width: `${computedWidth}px`,
                 height: `${computedHeight}px`,
-                ...(isOpeningMotion || effectiveIsMinimized ? {} : { transform: "none" }),
+                ...(animateWindows && !isOpeningMotion && !effectiveIsMinimized
+                  ? { transform: "none" }
+                  : {}),
               }
             : isOpeningMotion || effectiveIsMinimized
               ? {}
@@ -1370,55 +1487,16 @@ const WindowFrameInner: React.FC<WindowFrameProps> = ({
           </div>
         )}
       </div>
-      {typeof document !== "undefined" &&
-        createPortal(
-          <AnimatePresence>
-            {snapPreviewRect && (
-              <motion.div
-                key="aero-snap-preview"
-                data-aero-snap-preview={snapPreviewZone}
-                aria-hidden="true"
-                initial={
-                  !animateWindows
-                    ? {
-                        opacity: 1,
-                        left: snapPreviewRect.left,
-                        top: snapPreviewRect.top,
-                        width: snapPreviewRect.width,
-                        height: snapPreviewRect.height,
-                      }
-                    : {
-                        opacity: 0,
-                        scale: 0.96,
-                        left: snapPreviewRect.left,
-                        top: snapPreviewRect.top,
-                        width: snapPreviewRect.width,
-                        height: snapPreviewRect.height,
-                      }
-                }
-                animate={{
-                  opacity: 1,
-                  scale: 1,
-                  left: snapPreviewRect.left,
-                  top: snapPreviewRect.top,
-                  width: snapPreviewRect.width,
-                  height: snapPreviewRect.height,
-                }}
-                exit={!animateWindows ? { opacity: 0 } : { opacity: 0, scale: 0.97 }}
-                transition={
-                  !animateWindows ? { duration: 0 } : { duration: 0.12, ease: [0.16, 1, 0.3, 1] }
-                }
-                style={{
-                  position: "fixed",
-                  zIndex: Math.max(20, windowState.zIndex - 1),
-                  pointerEvents: "none",
-                }}
-                className="rounded-[10px] border border-black/15 dark:border-white/25 bg-white/45 dark:bg-white/[0.12] backdrop-blur-xl shadow-[0_12px_36px_rgba(0,0,0,0.22)] ring-1 ring-white/30 dark:ring-white/10"
-              />
-            )}
-          </AnimatePresence>,
-          document.body,
-        )}
+      <AeroSnapPreviewOverlay
+        animateWindows={animateWindows}
+        isMobileMode={isMobileMode}
+        desktopMinX={desktopMinX}
+        desktopMaxX={desktopMaxX}
+        desktopMinY={desktopMinY}
+        desktopMaxY={desktopMaxY}
+        zIndex={windowState.zIndex}
+        listenerRef={snapPreviewListenerRef}
+      />
     </motion.section>
   );
 };

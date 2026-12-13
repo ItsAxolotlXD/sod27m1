@@ -317,11 +317,11 @@ export default function App() {
   const isMobileMode = Boolean(settings.mobileMode);
   const isReimaginedDockbar = isWindowsMode && !isMobileMode && Boolean(settings.reimaginedDockbar);
   const rawTaskbarLocation = settings.taskbarLocation || "bottom";
-  const taskbarLocation = isMobileMode || isReimaginedDockbar ? "bottom" : rawTaskbarLocation;
+  const taskbarLocation = isMobileMode ? "bottom" : rawTaskbarLocation;
   const isVerticalTaskbar =
-    !isMobileMode &&
-    !isReimaginedDockbar &&
-    (taskbarLocation === "left" || taskbarLocation === "right");
+    !isMobileMode && (taskbarLocation === "left" || taskbarLocation === "right");
+  const effectiveMenuBarHeight =
+    isReimaginedDockbar && !settings.autoHideMenuBar ? REIMAGINED_TOP_BAR_HEIGHT_PX : 0;
   const [isStartMenuOpen, setIsStartMenuOpen] = useState(false);
   const [isLockScreenOpen, setIsLockScreenOpen] = useState(false);
   const [isDirectCommandOpen, setIsDirectCommandOpen] = useState(false);
@@ -362,7 +362,11 @@ export default function App() {
       return Boolean(ws && ws.isMaximized && !ws.isMinimized);
     });
   const isTaskbarFloating =
-    isWindowsMode && !isMobileMode && Boolean(settings.floatBar) && !hasMaximizedWindow;
+    isWindowsMode &&
+    !isMobileMode &&
+    !isReimaginedDockbar &&
+    Boolean(settings.floatBar) &&
+    !hasMaximizedWindow;
   const isTaskDockAutoHidden = isWindowsMode && !isMobileMode && Boolean(settings.autoHideTaskDock);
   const taskbarThickness = isMobileMode
     ? MOBILE_TASKBAR_HEIGHT_PX
@@ -445,17 +449,12 @@ export default function App() {
       }
       const isMobileVw = vw < 768;
       const minX = taskbarLocation === "left" ? effectiveTaskbarThickness : 0;
-      const minY = isReimaginedDockbar
-        ? REIMAGINED_TOP_BAR_HEIGHT_PX
-        : taskbarLocation === "top"
-          ? effectiveTaskbarThickness
-          : 0;
+      const minY =
+        effectiveMenuBarHeight + (taskbarLocation === "top" ? effectiveTaskbarThickness : 0);
       const availW = Math.max(320, vw - (isVerticalTaskbar ? effectiveTaskbarThickness : 0));
       const availH = Math.max(
         240,
-        vh -
-          (isReimaginedDockbar ? REIMAGINED_TOP_BAR_HEIGHT_PX : 0) -
-          (!isVerticalTaskbar ? effectiveTaskbarThickness : 0),
+        vh - effectiveMenuBarHeight - (!isVerticalTaskbar ? effectiveTaskbarThickness : 0),
       );
       const isSodverRoute = Boolean(
         routePath && (routePath === "/sodver" || routePath.startsWith("/sodver/")),
@@ -560,7 +559,13 @@ export default function App() {
         zIndex,
       };
     },
-    [isMobileMode, effectiveTaskbarThickness, taskbarLocation, isVerticalTaskbar],
+    [
+      isMobileMode,
+      effectiveMenuBarHeight,
+      effectiveTaskbarThickness,
+      taskbarLocation,
+      isVerticalTaskbar,
+    ],
   );
 
   // Helper to load channels with custom channels, overrides and exclusions
@@ -1758,7 +1763,9 @@ export default function App() {
             const vh = window.innerHeight;
             const pos = cascadeFrom(sameApp[0], ws, {
               minX: taskbarLocation === "left" ? effectiveTaskbarThickness : 0,
-              minY: taskbarLocation === "top" ? effectiveTaskbarThickness : 0,
+              minY:
+                effectiveMenuBarHeight +
+                (taskbarLocation === "top" ? effectiveTaskbarThickness : 0),
               maxX: vw - (taskbarLocation === "right" ? effectiveTaskbarThickness : 0),
               maxY: vh - (taskbarLocation === "bottom" ? effectiveTaskbarThickness : 0),
             });
@@ -1779,6 +1786,7 @@ export default function App() {
       createDefaultWindowState,
       bringWindowToFront,
       taskbarLocation,
+      effectiveMenuBarHeight,
       effectiveTaskbarThickness,
     ],
   );
@@ -2782,10 +2790,11 @@ export default function App() {
                   : {
                       paddingBottom:
                         taskbarLocation === "bottom" ? `${effectiveTaskbarThickness}px` : undefined,
-                      paddingTop: isReimaginedDockbar
-                        ? `${REIMAGINED_TOP_BAR_HEIGHT_PX}px`
-                        : taskbarLocation === "top"
-                          ? `${effectiveTaskbarThickness}px`
+                      paddingTop:
+                        effectiveMenuBarHeight +
+                          (taskbarLocation === "top" ? effectiveTaskbarThickness : 0) >
+                        0
+                          ? `${effectiveMenuBarHeight + (taskbarLocation === "top" ? effectiveTaskbarThickness : 0)}px`
                           : undefined,
                       paddingLeft:
                         taskbarLocation === "left" ? `${effectiveTaskbarThickness}px` : undefined,
@@ -2847,11 +2856,7 @@ export default function App() {
                 style={{
                   height: isMobileMode
                     ? `calc(100vh - ${MOBILE_TOP_BAR_HEIGHT_PX + MOBILE_TASKBAR_HEIGHT_PX}px)`
-                    : isReimaginedDockbar
-                      ? `calc(100vh - ${REIMAGINED_TOP_BAR_HEIGHT_PX + effectiveTaskbarThickness}px)`
-                      : isVerticalTaskbar
-                        ? "100vh"
-                        : `calc(100vh - ${effectiveTaskbarThickness}px)`,
+                    : `calc(100vh - ${effectiveMenuBarHeight + (isVerticalTaskbar ? 0 : effectiveTaskbarThickness)}px)`,
                 }}
                 className={`windows-desktop-workspace relative z-[1] flex-1 w-full overflow-hidden !bg-transparent transition-opacity duration-150 ${
                   isDesktopRefreshing ? "opacity-70" : "opacity-100"

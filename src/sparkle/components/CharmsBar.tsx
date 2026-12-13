@@ -31,6 +31,7 @@ interface CharmsBarProps {
   spatialGlass: boolean;
   animateDockFlyouts: boolean;
   isReimaginedDockbar: boolean;
+  autoHideMenuBar?: boolean;
   onOpenMissionControls: () => void;
   onOpenBegin: () => void;
   onOpenSearch: () => void;
@@ -57,6 +58,7 @@ export const CharmsBar: React.FC<CharmsBarProps> = ({
   spatialGlass,
   animateDockFlyouts,
   isReimaginedDockbar,
+  autoHideMenuBar = false,
   onOpenMissionControls,
   onOpenBegin,
   onOpenSearch,
@@ -166,7 +168,7 @@ export const CharmsBar: React.FC<CharmsBarProps> = ({
 
   const dockGlassStyle: React.CSSProperties = useMemo(
     () => ({
-      backgroundColor: isLightMode ? "rgba(226, 233, 243, 0.76)" : "rgba(28, 30, 36, 0.80)",
+      backgroundColor: isLightMode ? "rgba(226, 233, 243, 0.40)" : "rgba(28, 30, 36, 0.40)",
       backdropFilter: spatialGlass ? "blur(36px) saturate(165%)" : "none",
       WebkitBackdropFilter: spatialGlass ? "blur(36px) saturate(165%)" : "none",
       border: isLightMode
@@ -447,7 +449,10 @@ export const CharmsBar: React.FC<CharmsBarProps> = ({
             }
             style={{
               ...dockGlassStyle,
-              top: isReimaginedDockbar ? `${REIMAGINED_TOP_BAR_HEIGHT_PX}px` : "0px",
+              top:
+                isReimaginedDockbar && !autoHideMenuBar
+                  ? `${REIMAGINED_TOP_BAR_HEIGHT_PX}px`
+                  : "0px",
               borderTop: "none",
               borderRight: "none",
               borderBottom: "none",
