@@ -21,7 +21,7 @@ import { Channel } from "../types";
 import { CategoryIcon } from "./CategoryIcon";
 import { useSettings } from "../hooks/useSettings";
 import { useVoiceSearch } from "../hooks/useVoiceSearch";
-import { modalDialogVariants, modalBackdropVariants } from "../utils/animations";
+import { modalDialogVariants } from "../utils/animations";
 import { setSodiumDragData } from "../utils/sodiumDragData";
 
 interface SpotlightModalProps {
@@ -188,25 +188,13 @@ export const SpotlightModal: React.FC<SpotlightModalProps> = ({
           id="spotlight-container"
           className="fixed inset-0 z-9999 flex items-center justify-center p-4 sm:p-6 select-none"
         >
-          {/* 1. Backdrop */}
-          <motion.div
-            id="spotlight-modal-backdrop"
-            variants={modalBackdropVariants}
-            initial="initial"
-            animate="animate"
-            exit="exit"
-            className="fixed inset-0 bg-black/50 backdrop-blur-xs"
-            onClick={onClose}
-          />
-
-          {/* 2. Dialog Modal Box - Fluent Design */}
           <motion.div
             id="spotlight-popup-card"
             variants={modalDialogVariants}
             initial="initial"
             animate="animate"
             exit="exit"
-            className="fluent-modal-dialog relative w-full max-w-[440px] sm:max-w-[480px] bg-white dark:bg-[#202020] border border-black/[0.08] dark:border-white/[0.08] rounded-[10px] p-4 sm:p-5 shadow-[0_24px_48px_rgba(0,0,0,0.22),0_2px_6px_rgba(0,0,0,0.08)] dark:shadow-[0_24px_48px_rgba(0,0,0,0.7),0_2px_6px_rgba(255,255,255,0.04)] overflow-hidden z-10 my-auto max-h-[calc(100vh-32px)] flex flex-col text-[#111827] dark:text-[#FFFFFF]"
+            className="relative w-full max-w-[440px] sm:max-w-[480px] -translate-y-10 overflow-visible z-10 flex flex-col text-[#111827] dark:text-[#FFFFFF]"
           >
             {viewMode === "settings" ? (
               /* View 2: Search Settings Menu (Without navigating to Settings tab) */
@@ -527,14 +515,8 @@ export const SpotlightModal: React.FC<SpotlightModalProps> = ({
                   />
                 </div>
 
-                {/* Dynamic Content Area */}
-                {!query ? (
-                  <div className="py-7 sm:py-9 px-3 text-center">
-                    <p className="text-[13px] sm:text-sm text-[#666666] dark:text-[#AAAAAA] leading-relaxed font-normal select-none max-w-[290px] mx-auto">
-                      Type keywords or channel numbers to search Sodium
-                    </p>
-                  </div>
-                ) : (
+                {/* Results are intentionally hidden until the user enters a query. */}
+                {rawQuery && (
                   <motion.div
                     key="spotlight-results-container"
                     initial={{ opacity: 0, y: 26 }}

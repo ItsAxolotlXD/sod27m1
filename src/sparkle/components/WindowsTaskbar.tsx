@@ -2380,7 +2380,7 @@ export const WindowsTaskbar: React.FC<WindowsTaskbarProps> = ({
         title: "About Sodium",
         subtitle: "Run command · sodver",
         startAppId: "app-sodver",
-        keywords: "sodver winver about sodium version os build 27001 system info",
+        keywords: "sodver winver about sodium version os build 26780 system info",
         type: "tool",
         onSelect: () => onLaunchRoute("/sodver"),
       },
@@ -2861,79 +2861,7 @@ export const WindowsTaskbar: React.FC<WindowsTaskbarProps> = ({
       return SEARCH_MENU_CATEGORIES.flatMap((cat) => buckets[cat]);
     };
 
-    if (!q) {
-      if (showRecentHistory && searchCategoryFilter === "All") {
-        if (searchHistory.length === 0) return [];
-        return searchHistory.map((hist, idx) => ({
-          id: `history-${idx}`,
-          title: hist.query,
-          subtitle: hist.subtitle || "Search history",
-          type: "history" as const,
-          logo: hist.logo,
-          startAppId: hist.startAppId,
-          timestamp: hist.timestamp,
-          onSelect: () => {
-            setSearchQuery(hist.query);
-            saveToHistory(hist.query, {
-              type: hist.type,
-              logo: hist.logo,
-              startAppId: hist.startAppId,
-              subtitle: hist.subtitle,
-              timestamp: hist.timestamp,
-            });
-            const found =
-              appAspects.find((a) => a.title.toLowerCase() === hist.query.toLowerCase()) ||
-              suggestedSearchItems.find((t) => t.title.toLowerCase() === hist.query.toLowerCase());
-            if (found) {
-              found.onSelect();
-            }
-            setIsSearchOpen(false);
-            setShowAllResults(false);
-          },
-        }));
-      }
-
-      if (searchCategoryFilter === "Search the web") {
-        return isSearchCategoryEnabled("Search the web") ? buildWebSearchItems("") : [];
-      }
-
-      if (searchCategoryFilter !== "All") {
-        const pool = showRecentHistory
-          ? searchHistory.map((hist, idx) => ({
-              id: `history-${idx}`,
-              title: hist.query,
-              subtitle: hist.subtitle || "Search history",
-              type: "history" as const,
-              logo: hist.logo,
-              startAppId: hist.startAppId,
-              timestamp: hist.timestamp,
-              onSelect: () => {
-                const found =
-                  appAspects.find((a) => a.title.toLowerCase() === hist.query.toLowerCase()) ||
-                  suggestedSearchItems.find(
-                    (t) => t.title.toLowerCase() === hist.query.toLowerCase(),
-                  );
-                if (found) found.onSelect();
-                setIsSearchOpen(false);
-                setShowAllResults(false);
-              },
-            }))
-          : [...suggestedSearchItems, ...appAspects];
-        const dedup = new Set<string>();
-        return pool.filter((item) => {
-          const cat = getSearchItemCategory(item);
-          if (cat !== searchCategoryFilter || !isSearchCategoryEnabled(cat)) return false;
-          const key = item.title.toLowerCase();
-          if (dedup.has(key)) return false;
-          dedup.add(key);
-          return true;
-        });
-      }
-
-      return sortByCategoryOrder(
-        suggestedSearchItems.filter((item) => isSearchCategoryEnabled(getSearchItemCategory(item))),
-      );
-    }
+    if (!q) return [];
 
     const matches: SearchAspectItem[] = [];
 
@@ -4365,9 +4293,7 @@ export const WindowsTaskbar: React.FC<WindowsTaskbarProps> = ({
               ? "fit-content"
               : undefined
             : `${taskbarThickness}px`,
-          width: isVertical
-            ? `${taskbarThickness}px`
-            : undefined,
+          width: isVertical ? `${taskbarThickness}px` : undefined,
           maxWidth: undefined,
           maxHeight:
             isReimaginedDockbar && isVertical
@@ -4410,11 +4336,7 @@ export const WindowsTaskbar: React.FC<WindowsTaskbarProps> = ({
                     ? "12px"
                     : "0px"
                   : undefined,
-          borderRadius: isReimaginedDockbar
-            ? "14px"
-            : isFloating
-              ? "10px"
-              : "0px",
+          borderRadius: isReimaginedDockbar ? "14px" : isFloating ? "10px" : "0px",
           backgroundColor: isReimaginedDockbar
             ? isLightMode
               ? "rgba(226, 233, 243, 0.40)"
@@ -4765,38 +4687,37 @@ export const WindowsTaskbar: React.FC<WindowsTaskbarProps> = ({
                           }
                           style={{
                             zIndex: 8990,
-                            paddingBottom:
-                              taskbarLocation === "bottom" ? `${flyoutBottomOffset}px` : undefined,
-                            paddingTop: isMobileMode
-                              ? `${MOBILE_TOP_BAR_HEIGHT_PX + 8}px`
-                              : isReimaginedDockbar
-                                ? taskbarLocation === "top"
-                                  ? `${REIMAGINED_TOP_BAR_HEIGHT_PX + taskbarThickness + 8}px`
-                                  : `${REIMAGINED_TOP_BAR_HEIGHT_PX + 8}px`
+                            paddingBottom: isReimaginedDockbar
+                              ? undefined
+                              : taskbarLocation === "bottom"
+                                ? `${flyoutBottomOffset}px`
+                                : undefined,
+                            paddingTop: isReimaginedDockbar
+                              ? undefined
+                              : isMobileMode
+                                ? `${MOBILE_TOP_BAR_HEIGHT_PX + 8}px`
                                 : taskbarLocation === "top"
                                   ? `${flyoutBottomOffset}px`
                                   : undefined,
                             paddingLeft:
                               !isReimaginedDockbar && taskbarLocation === "left"
                                 ? `${flyoutBottomOffset}px`
-                                : isReimaginedDockbar && taskbarLocation === "left"
-                                  ? `${taskbarThickness + 12}px`
-                                  : undefined,
+                                : undefined,
                             paddingRight:
                               !isReimaginedDockbar && taskbarLocation === "right"
                                 ? `${flyoutBottomOffset}px`
-                                : isReimaginedDockbar && taskbarLocation === "right"
-                                  ? `${taskbarThickness + 12}px`
-                                  : undefined,
+                                : undefined,
                           }}
                           className={`fixed pointer-events-none flex ${
-                            searchFlyoutAtTop
-                              ? `top-0 inset-x-0 px-3 ${isLeftAligned ? "justify-center md:justify-start" : "justify-center"}`
-                              : taskbarLocation === "left"
-                                ? `left-0 inset-y-0 py-3 ${isLeftAligned ? "items-start" : "items-center"}`
-                                : taskbarLocation === "right"
-                                  ? `right-0 inset-y-0 py-3 justify-end ${isLeftAligned ? "items-start" : "items-center"}`
-                                  : `bottom-0 inset-x-0 px-3 ${isLeftAligned ? "justify-center md:justify-start" : "justify-center"}`
+                            isReimaginedDockbar
+                              ? "inset-0 items-center justify-center px-4"
+                              : searchFlyoutAtTop
+                                ? `top-0 inset-x-0 px-3 ${isLeftAligned ? "justify-center md:justify-start" : "justify-center"}`
+                                : taskbarLocation === "left"
+                                  ? `left-0 inset-y-0 py-3 ${isLeftAligned ? "items-start" : "items-center"}`
+                                  : taskbarLocation === "right"
+                                    ? `right-0 inset-y-0 py-3 justify-end ${isLeftAligned ? "items-start" : "items-center"}`
+                                    : `bottom-0 inset-x-0 px-3 ${isLeftAligned ? "justify-center md:justify-start" : "justify-center"}`
                           }`}
                         >
                           <motion.div
@@ -4853,8 +4774,8 @@ export const WindowsTaskbar: React.FC<WindowsTaskbarProps> = ({
                             className={`pointer-events-auto ${
                               isSearchMorphAnimating
                                 ? "shrink-0"
-                                : `w-full ${isMobileMode ? "max-w-[440px]" : "max-w-[396px]"}`
-                            } rounded-[14px] border-0 outline-none shadow-none overflow-hidden flex ${
+                                : `w-full ${isReimaginedDockbar ? "max-w-[min(720px,calc(100vw-32px))]" : isMobileMode ? "max-w-[440px]" : "max-w-[396px]"}`
+                            } ${isReimaginedDockbar ? "rounded-[28px]" : "rounded-[14px]"} border-0 outline-none shadow-none overflow-hidden flex ${
                               searchFlyoutAtTop ? "flex-col-reverse" : "flex-col"
                             }`}
                           >
@@ -4874,7 +4795,7 @@ export const WindowsTaskbar: React.FC<WindowsTaskbarProps> = ({
                                   ? { duration: 0 }
                                   : { duration: 0.28, ease: [0.22, 1, 0.36, 1] }
                               }
-                              className={`${isSearchMorphAnimating ? "flex-auto min-h-0 " : ""}${
+                              className={`${!searchQuery.trim() ? "hidden " : ""}${isSearchMorphAnimating ? "flex-auto min-h-0 " : ""}${
                                 isMobileMode
                                   ? `max-h-[calc(100vh-${MOBILE_TOP_BAR_HEIGHT_PX + MOBILE_TASKBAR_HEIGHT_PX + 74}px)] overflow-y-auto search-menu-scroller`
                                   : "max-h-[min(420px,calc(100vh-140px))] overflow-y-auto search-menu-scroller"
@@ -5586,11 +5507,11 @@ export const WindowsTaskbar: React.FC<WindowsTaskbarProps> = ({
                                     handleSelectSearchResult(searchResults[0]);
                                   }
                                 }}
-                                className={`app-search-box app-search-box--no-underline ${isLightMode ? "app-search-box--light" : "app-search-box--dark"} h-[38px] px-3 !rounded-[10px] !border-0 !outline-none focus-within:!outline-none flex items-center gap-2`}
+                                className={`app-search-box app-search-box--no-underline ${isLightMode ? "app-search-box--light" : "app-search-box--dark"} ${isReimaginedDockbar ? "h-[58px] px-6 !rounded-full gap-3" : "h-[38px] px-3 !rounded-[10px] gap-2"} !border-0 !outline-none focus-within:!outline-none flex items-center`}
                               >
                                 <FluentSearchIcon
                                   data-testid="flyout-search-icon"
-                                  className="w-[16px] h-[16px] text-[#374151] dark:text-white shrink-0 pointer-events-none select-none"
+                                  className={`${isReimaginedDockbar ? "w-6 h-6" : "w-[16px] h-[16px]"} text-[#374151] dark:text-white shrink-0 pointer-events-none select-none`}
                                 />
                                 <input
                                   ref={searchFlyoutInputRef}
@@ -5600,8 +5521,9 @@ export const WindowsTaskbar: React.FC<WindowsTaskbarProps> = ({
                                     setSearchQuery(e.target.value);
                                     setShowAllResults(false);
                                   }}
-                                  placeholder="Search"
-                                  className="flex-1 min-w-0 !bg-transparent text-[13.5px] text-[#111827] dark:text-white placeholder-black/55 dark:placeholder-white/55 !outline-none focus:!outline-none !border-none !shadow-none"
+                                  placeholder={isReimaginedDockbar ? "Spotlight Search" : "Search"}
+                                  aria-label={isReimaginedDockbar ? "Spotlight Search" : "Search"}
+                                  className={`flex-1 min-w-0 !bg-transparent ${isReimaginedDockbar ? "text-[20px]" : "text-[13.5px]"} text-[#111827] dark:text-white placeholder-black/55 dark:placeholder-white/55 !outline-none focus:!outline-none !border-none !shadow-none`}
                                 />
                                 {searchQuery ? (
                                   <div className="flex items-center gap-1 shrink-0">

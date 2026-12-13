@@ -87,15 +87,17 @@ export const EvaluationWatermark: React.FC<EvaluationWatermarkProps> = ({
         Sodium 27 Insider Preview (Demo experience)
       </div>
       <div style={{ color: "#ffffff", textShadow: "none" }}>
-        Evaluation copy. Build 27001_sod27M1.rs_prerelease.2701c
+        Evaluation copy. Build 26780_sod27M1.rs_prerelease.2701c
       </div>
       <div
         className="ml-auto mt-[1lh] max-w-[420px] text-pretty"
         style={{ color: "#ffffff", textShadow: "none" }}
       >
-        You are trying a demo of the upcoming huge update for Sodium 27M1, starting 2027. Demo
-        builds are only for testing purposes, some function might not work and some features are
-        still in work. Demo builds are not internal builds so don&apos;t expect too much.
+        You are trying an early demo of the upcoming Sodium 27M1 massive UI overhaul to give you a first
+        look at what&apos;s coming. Please note that demo builds are for testing purposes only as some
+        functions may not work properly, there will be a lot of placeholders and many features are
+        still work in progress. As these are early builds rather than finalized versions, please
+        don&apos;t expect a finished product
       </div>
     </div>
   );

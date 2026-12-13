@@ -13,6 +13,11 @@ export interface ViveFeature extends ViveFeatureDefinition {
 
 const VIVE_FEATURE_DEFS: ViveFeatureDefinition[] = [
   {
+    key: "newSystemFont",
+    name: "New system font",
+    description: "Switches the entire OS interface to Inter.",
+  },
+  {
     key: "nativeKeyboard",
     name: "Touch Keyboard",
     description: "Shows an on-screen keyboard when you focus a text field.",
@@ -63,6 +68,7 @@ const VIVE_FEATURE_DEFS: ViveFeatureDefinition[] = [
 const VIVE_IDS_STORAGE_KEY = "sparkle_vive_feature_ids_v1";
 
 const FALLBACK_RANDOM_IDS: Record<string, string> = {
+  newSystemFont: "72510463",
   nativeKeyboard: "71840295",
   useFlumojs: "84920156",
   floatBar: "61938472",

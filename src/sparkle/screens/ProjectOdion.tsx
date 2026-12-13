@@ -4365,9 +4365,9 @@ export const ProjectOdion: React.FC<ProjectOdionProps> = ({ navigate, routeState
     const sodiumSpecs = [
       { label: "Edition", value: "Sodium 27 (Milestone 1)" },
       { label: "Version", value: "27M1" },
-      { label: "OS build", value: "27001.Milestone 1" },
-      { label: "Build branch", value: "27001_sod27M1.rs_prerelease.2701c" },
-      { label: "Experience", value: "WinUI 3 Desktop Experience Pack 27.27001.0" },
+      { label: "OS build", value: "26780.Milestone 1" },
+      { label: "Build branch", value: "26780_sod27M1.rs_prerelease.2701c" },
+      { label: "Experience", value: "WinUI 3 Desktop Experience Pack 27.26780.0" },
       { label: "Installed on", value: "2026-11-25" },
     ];
 
@@ -4424,7 +4424,7 @@ export const ProjectOdion: React.FC<ProjectOdionProps> = ({ navigate, routeState
                 {odionState.deviceName}
               </div>
               <div style={{ color: palette.textMuted }} className="text-[12px] mt-0.5 truncate">
-                {odionState.deviceModel} · OS Build 27001.Milestone 1
+                {odionState.deviceModel} · OS Build 26780.Milestone 1
               </div>
               <div style={{ color: palette.textMuted }} className="text-[11.5px] mt-0.5 truncate">
                 {resolvedProfile.displayName} ({resolvedProfile.email})

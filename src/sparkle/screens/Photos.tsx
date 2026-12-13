@@ -1967,7 +1967,7 @@ export const Photos: React.FC<PhotosProps> = ({ navigate, searchQuery = "" }) =>
                                 style={{ color: palette.textMuted }}
                                 className="text-[11.5px] tabular-nums"
                               >
-                                Version: 27.27001.0
+                                Version: 27.26780.0
                               </div>
                             </div>
                           </div>

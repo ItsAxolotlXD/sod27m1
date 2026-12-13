@@ -3,14 +3,18 @@ import { findViveFeatureById, getViveFeatureId, getViveFeatures } from "./viveFe
 import { DEFAULT_SETTINGS } from "../hooks/useSettings";
 
 describe("Vive Features registry & defaults", () => {
-  it("registers all 5 active Vive features with unique 8-digit IDs", () => {
+  it("registers all active Vive features with unique 8-digit IDs", () => {
     const features = getViveFeatures();
     expect(features.map((f) => f.key)).toEqual([
+      "newSystemFont",
       "nativeKeyboard",
       "useFlumojs",
       "floatBar",
       "naturalLanguageSearchIndex",
       "dynamicSearchPreviews",
+      "dockbarMagnification",
+      "dreamScene",
+      "reimaginedDockbar",
     ]);
 
     const ids = features.map((f) => f.id);
@@ -60,6 +64,18 @@ describe("Natural Language Searching Vive feature", () => {
 
   it("is enabled by default", () => {
     expect(DEFAULT_SETTINGS.naturalLanguageSearchIndex).toBe(true);
+  });
+});
+
+describe("New system font Vive feature", () => {
+  it("is registered with an 8-digit ID", () => {
+    const id = getViveFeatureId("newSystemFont");
+    expect(id).toMatch(/^\d{8}$/);
+    expect(findViveFeatureById(id ?? "")?.name).toBe("New system font");
+  });
+
+  it("is disabled by default", () => {
+    expect(DEFAULT_SETTINGS.newSystemFont).toBe(false);
   });
 });
 

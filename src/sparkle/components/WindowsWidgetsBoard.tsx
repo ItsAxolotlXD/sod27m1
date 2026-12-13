@@ -2532,7 +2532,7 @@ const renderWidgetCardSurface = ({
             &ldquo;Simplicity is about subtracting the obvious and adding the meaningful.&rdquo;
           </p>
           <span className="text-[12px] mt-1.5" style={mutedTextStyle}>
-            Build 27001 · Sodium Design Note
+            Build 26780 · Sodium Design Note
           </span>
         </div>
       );

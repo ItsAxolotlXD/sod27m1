@@ -642,7 +642,7 @@ export const DesktopWidgetsLayer: React.FC<DesktopWidgetsLayerProps> = ({
               &ldquo;Simplicity is about subtracting the obvious and adding the meaningful.&rdquo;
             </p>
             <div className="text-[10.5px]" style={mutedStyle}>
-              Build 27001 · Sodium Design Note
+              Build 26780 · Sodium Design Note
             </div>
           </div>
         );

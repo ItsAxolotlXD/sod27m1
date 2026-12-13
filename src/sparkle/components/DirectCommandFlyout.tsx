@@ -147,7 +147,7 @@ export const resolveLegacyLaunchTarget = (rawTarget: string): LegacyLaunchTarget
 const WELCOME_ENTRY: ConsoleEntry = {
   id: "welcome",
   lines: [
-    { text: "Sodium Direct Command [Version 27001.Milestone 1]", tone: "accent" },
+    { text: "Sodium Direct Command [Version 26780.Milestone 1]", tone: "accent" },
     { text: "Type /help for a list of commands. Press Tab to autocomplete.", tone: "muted" },
   ],
 };

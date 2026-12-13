@@ -144,10 +144,11 @@ describe("WindowsTaskbar Start Search UI, NaturalLanguageSearchIndex & DynamicSe
     const flyout = document.getElementById("windows-taskbar-search-flyout") as HTMLElement;
     const flyoutInput = screen.getByPlaceholderText("Search");
 
-    // Empty suggestions are grouped into Apps / Files / Folders sections
-    expect(flyout.querySelector('[data-search-category="Apps"]')).not.toBeNull();
-    expect(flyout.querySelector('[data-search-category="Files"]')).not.toBeNull();
-    expect(flyout.querySelector('[data-search-category="Folders"]')).not.toBeNull();
+    // Keep the results surface empty until the user enters a query.
+    expect(flyout.querySelector('[data-search-category="Apps"]')).toBeNull();
+    expect(flyout.querySelector('[data-search-category="Files"]')).toBeNull();
+    expect(flyout.querySelector('[data-search-category="Folders"]')).toBeNull();
+    expect(screen.getByTestId("search-results-height-panel").className).toContain("hidden");
 
     // Searching yields categorized sections including Search the web with white headings in dark mode
     fireEvent.change(flyoutInput, { target: { value: "note" } });

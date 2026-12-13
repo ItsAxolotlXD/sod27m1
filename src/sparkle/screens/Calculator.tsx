@@ -668,7 +668,7 @@ export const Calculator: React.FC<CalculatorProps> = ({ navigate }) => {
                     <div className="min-w-0">
                       <div className="text-[13px] font-medium">Calculator</div>
                       <div className="text-[11px] tabular-nums text-black/60 dark:text-white/60">
-                        Version: 27.27001.0
+                        Version: 27.26780.0
                       </div>
                     </div>
                   </div>
