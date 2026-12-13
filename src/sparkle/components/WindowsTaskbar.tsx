@@ -755,7 +755,8 @@ export const WindowsTaskbar: React.FC<WindowsTaskbarProps> = ({
   const taskbarThickness = isMobileMode
     ? MOBILE_TASKBAR_HEIGHT_PX
     : getTaskbarThicknessPx(taskbarScale, isFloating, taskbarLocation);
-  const effectiveTaskbarBottom = isFloating ? FLOAT_BAR_BOTTOM_GAP_PX : 0;
+  const effectiveTaskbarBottom =
+    isFloating || (isReimaginedDockbar && !isMobileMode) ? FLOAT_BAR_BOTTOM_GAP_PX : 0;
   const reimaginedTopOffset =
     isReimaginedDockbar && taskbarLocation === "top" ? effectiveMenuBarHeight : 0;
   const flyoutBottomOffset = taskbarThickness + effectiveTaskbarBottom + reimaginedTopOffset + 8;
@@ -4366,16 +4367,13 @@ export const WindowsTaskbar: React.FC<WindowsTaskbarProps> = ({
             : `${taskbarThickness}px`,
           width: isVertical
             ? `${taskbarThickness}px`
-            : isReimaginedDockbar
-              ? "fit-content"
-              : undefined,
-          maxWidth: isReimaginedDockbar && !isVertical ? "calc(100vw - 24px)" : undefined,
+            : undefined,
+          maxWidth: undefined,
           maxHeight:
             isReimaginedDockbar && isVertical
               ? `calc(100vh - ${effectiveMenuBarHeight + 24}px)`
               : undefined,
-          marginLeft: isReimaginedDockbar && !isVertical ? "auto" : undefined,
-          marginRight: isReimaginedDockbar && !isVertical ? "auto" : undefined,
+
           marginTop: isReimaginedDockbar && isVertical ? "auto" : undefined,
           marginBottom: isReimaginedDockbar && isVertical ? "auto" : undefined,
           bottom:
@@ -4396,7 +4394,7 @@ export const WindowsTaskbar: React.FC<WindowsTaskbarProps> = ({
             taskbarLocation === "left"
               ? `${effectiveTaskbarBottom}px`
               : isReimaginedDockbar && !isVertical
-                ? "0px"
+                ? "24px"
                 : !isVertical
                   ? isFloating
                     ? "12px"
@@ -4406,20 +4404,14 @@ export const WindowsTaskbar: React.FC<WindowsTaskbarProps> = ({
             taskbarLocation === "right"
               ? `${effectiveTaskbarBottom}px`
               : isReimaginedDockbar && !isVertical
-                ? "0px"
+                ? "24px"
                 : !isVertical
                   ? isFloating
                     ? "12px"
                     : "0px"
                   : undefined,
           borderRadius: isReimaginedDockbar
-            ? taskbarLocation === "top"
-              ? "0 0 14px 14px"
-              : taskbarLocation === "left"
-                ? "0 14px 14px 0"
-                : taskbarLocation === "right"
-                  ? "14px 0 0 14px"
-                  : "14px 14px 0 0"
+            ? "14px"
             : isFloating
               ? "10px"
               : "0px",
@@ -4437,15 +4429,6 @@ export const WindowsTaskbar: React.FC<WindowsTaskbarProps> = ({
               ? "1px solid rgba(255, 255, 255, 0.58)"
               : "1px solid rgba(255, 255, 255, 0.14)"
             : "none",
-          ...(isReimaginedDockbar
-            ? taskbarLocation === "top"
-              ? { borderTop: "none" }
-              : taskbarLocation === "left"
-                ? { borderLeft: "none" }
-                : taskbarLocation === "right"
-                  ? { borderRight: "none" }
-                  : { borderBottom: "none" }
-            : {}),
           outline: "none",
           boxShadow: isReimaginedDockbar
             ? isLightMode
@@ -5932,6 +5915,76 @@ export const WindowsTaskbar: React.FC<WindowsTaskbarProps> = ({
             {/* Direct Command and divider separating pinned apps in Reimagined Dockbar */}
             {!isMobileMode && isReimaginedDockbar && (
               <>
+                <div ref={searchBoxRef} className="relative shrink-0">
+                  <button
+                    id="btn-dock-search"
+                    type="button"
+                    data-dock-mag-item="true"
+                    onClick={() => {
+                      searchMorphOriginRef.current = null;
+                      setSearchMorphOrigin(null);
+                      setIsSearchMorphAnimating(false);
+                      onCloseStartMenu();
+                      onCloseDirectCommand();
+                      setIsQuickSettingsOpen(false);
+                      setIsNotificationCenterOpen(false);
+                      setIsTrayOverflowOpen(false);
+                      setIsTaskViewOpen(false);
+                      setIsSearchOpen((prev) => !prev);
+                    }}
+                    onMouseEnter={(e) => showTooltip("Search", e)}
+                    onMouseLeave={() => setHoverTooltip(null)}
+                    aria-label="Search"
+                    aria-expanded={isSearchOpen}
+                    className={`taskbar-press-btn ${btnSizeClass} rounded-[6px] flex items-center justify-center shrink-0 transition-colors duration-150 cursor-pointer border-none ${
+                      isSearchOpen
+                        ? "bg-black/10 dark:bg-white/[0.14]"
+                        : isDockMagnificationEnabled
+                          ? "bg-transparent"
+                          : "hover:bg-black/[0.06] dark:hover:bg-white/[0.08]"
+                    }`}
+                  >
+                    <span className="taskbar-press-icon inline-flex items-center justify-center">
+                      <FluentSearchIcon
+                        className={`${appIconSizeClass} text-[#374151] dark:text-white/90 shrink-0`}
+                      />
+                    </span>
+                  </button>
+                </div>
+                <button
+                  id="btn-dock-mission-control"
+                  type="button"
+                  data-dock-mag-item="true"
+                  onClick={() => {
+                    onCloseStartMenu();
+                    onCloseDirectCommand();
+                    setIsSearchOpen(false);
+                    setIsQuickSettingsOpen(false);
+                    setIsNotificationCenterOpen(false);
+                    setIsTrayOverflowOpen(false);
+                    setIsTaskViewOpen((prev) => !prev);
+                  }}
+                  onMouseEnter={(e) => showTooltip("Mission controls", e)}
+                  onMouseLeave={() => setHoverTooltip(null)}
+                  aria-label="Mission controls"
+                  aria-pressed={isTaskViewOpen}
+                  className={`taskbar-press-btn ${btnSizeClass} rounded-[6px] flex items-center justify-center shrink-0 transition-colors duration-150 cursor-pointer border-none ${
+                    isTaskViewOpen
+                      ? "bg-white/55 dark:bg-white/[0.14]"
+                      : isDockMagnificationEnabled
+                        ? "bg-transparent"
+                        : "hover:bg-black/[0.06] dark:hover:bg-white/[0.08]"
+                  }`}
+                >
+                  <span className="taskbar-press-icon inline-flex items-center justify-center">
+                    <img
+                      src="/assets/aistudio/new_taskview_b01f63c9.png"
+                      alt=""
+                      draggable={false}
+                      className={`${appIconSizeClass} object-contain select-none pointer-events-none`}
+                    />
+                  </span>
+                </button>
                 {showDirectCommand && (
                   <motion.button
                     id="btn-taskbar-direct-command"

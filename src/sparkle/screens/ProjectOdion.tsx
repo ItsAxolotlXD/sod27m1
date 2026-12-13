@@ -60,6 +60,7 @@ import {
 import { supabase } from "@/integrations/supabase/client";
 import {
   DEFAULT_SETTINGS,
+  DEMO_ANIMATIONS_LOCKED,
   resolveDesktopWallpaper,
   resolveDynamicThemeForDate,
   type TaskbarLocation,
@@ -3801,11 +3802,20 @@ export const ProjectOdion: React.FC<ProjectOdionProps> = ({ navigate, routeState
                   <div className="min-w-0">
                     <div className="text-[13.5px] font-medium">Animation</div>
                     <div style={{ color: palette.textMuted }} className="text-[12px]">
-                      Play animations across the operating system
+                      {DEMO_ANIMATIONS_LOCKED
+                        ? "This feature is disabled in demo experience"
+                        : "Play animations across the operating system"}
                     </div>
                   </div>
                 </div>
 
+                <fieldset
+                  disabled={DEMO_ANIMATIONS_LOCKED}
+                  aria-disabled={DEMO_ANIMATIONS_LOCKED}
+                  className={`m-0 p-0 border-0 min-w-0 ${
+                    DEMO_ANIMATIONS_LOCKED ? "opacity-50 pointer-events-none select-none" : ""
+                  }`}
+                >
                 <div
                   role="radiogroup"
                   aria-label="Animation"
@@ -3857,6 +3867,7 @@ export const ProjectOdion: React.FC<ProjectOdionProps> = ({ navigate, routeState
                     />
                   </div>
                 ))}
+                </fieldset>
               </div>
             );
           })()}

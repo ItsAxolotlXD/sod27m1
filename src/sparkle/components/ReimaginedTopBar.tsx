@@ -306,10 +306,10 @@ export const ReimaginedTopBar: React.FC<ReimaginedTopBarProps> = ({
   const showMenuWidgets = menuWidgetsStyle !== "hide";
   const showMenuWidgetsDetails = menuWidgetsStyle === "details";
   const showMenuSearch = settings.menuBarSearch !== false;
-  const showMenuAppTitle = settings.menuBarAppTitle !== false;
+  const showMenuAppTitle = false;
   const showMenuTrayIcons = settings.menuBarTrayIcons !== false;
   const showMenuDateTime = settings.menuBarDateTime !== false;
-  const showMenuUserProfile = settings.menuBarUserProfile !== false;
+  const showMenuUserProfile = false;
 
   const activeTab = useMemo(() => {
     if (!activeTabId) return null;
@@ -792,7 +792,7 @@ export const ReimaginedTopBar: React.FC<ReimaginedTopBarProps> = ({
                     setIsCenterMenuOpen(false);
                     onToggleSearch();
                   }}
-                  aria-label="Search here"
+                  aria-label="Type here to search"
                   aria-expanded={isSearchOpen}
                   className={`h-full pl-3 pr-3.5 sm:min-w-[138px] md:min-w-[156px] justify-start ${
                     showMenuAppTitle ? "rounded-l-full" : "rounded-full"
@@ -810,7 +810,7 @@ export const ReimaginedTopBar: React.FC<ReimaginedTopBarProps> = ({
                     data-testid="topbar-search-icon"
                     className="fluent-ui-regular w-[15px] h-[15px] shrink-0 opacity-90"
                   />
-                  <span className="whitespace-nowrap hidden sm:inline">Search here</span>
+                  <span className="whitespace-nowrap hidden sm:inline">Type here to search</span>
                 </button>
               )}
 

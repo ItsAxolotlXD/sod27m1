@@ -3175,10 +3175,8 @@ export const WindowsWidgetsBoard: React.FC<WindowsWidgetsBoardProps> = ({
                   : "100vw",
               zIndex: 8995,
               backgroundColor: "transparent",
-              backdropFilter:
-                settings.spatialGlass !== false ? "blur(32px) saturate(150%)" : "none",
-              WebkitBackdropFilter:
-                settings.spatialGlass !== false ? "blur(32px) saturate(150%)" : "none",
+              backdropFilter: "none",
+              WebkitBackdropFilter: "none",
             }}
             className="pointer-events-auto flex flex-col overflow-y-auto overflow-x-hidden no-scrollbar"
           >
