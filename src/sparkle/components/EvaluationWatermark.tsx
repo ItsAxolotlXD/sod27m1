@@ -90,7 +90,7 @@ export const EvaluationWatermark: React.FC<EvaluationWatermarkProps> = ({
         Evaluation copy. Build 27001_sod27M1.rs_prerelease.2701c
       </div>
       <div
-        className="ml-auto max-w-[420px] text-pretty"
+        className="ml-auto mt-[1lh] max-w-[420px] text-pretty"
         style={{ color: "#ffffff", textShadow: "none" }}
       >
         You are trying a demo of the upcoming huge update for Sodium 27M1, starting 2027. Demo

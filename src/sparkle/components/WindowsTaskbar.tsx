@@ -5915,6 +5915,76 @@ export const WindowsTaskbar: React.FC<WindowsTaskbarProps> = ({
             {/* Direct Command and divider separating pinned apps in Reimagined Dockbar */}
             {!isMobileMode && isReimaginedDockbar && (
               <>
+                <div ref={searchBoxRef} className="relative shrink-0">
+                  <button
+                    id="btn-dock-search"
+                    type="button"
+                    data-dock-mag-item="true"
+                    onClick={() => {
+                      searchMorphOriginRef.current = null;
+                      setSearchMorphOrigin(null);
+                      setIsSearchMorphAnimating(false);
+                      onCloseStartMenu();
+                      onCloseDirectCommand();
+                      setIsQuickSettingsOpen(false);
+                      setIsNotificationCenterOpen(false);
+                      setIsTrayOverflowOpen(false);
+                      setIsTaskViewOpen(false);
+                      setIsSearchOpen((prev) => !prev);
+                    }}
+                    onMouseEnter={(e) => showTooltip("Search", e)}
+                    onMouseLeave={() => setHoverTooltip(null)}
+                    aria-label="Search"
+                    aria-expanded={isSearchOpen}
+                    className={`taskbar-press-btn ${btnSizeClass} rounded-[6px] flex items-center justify-center shrink-0 transition-colors duration-150 cursor-pointer border-none ${
+                      isSearchOpen
+                        ? "bg-black/10 dark:bg-white/[0.14]"
+                        : isDockMagnificationEnabled
+                          ? "bg-transparent"
+                          : "hover:bg-black/[0.06] dark:hover:bg-white/[0.08]"
+                    }`}
+                  >
+                    <span className="taskbar-press-icon inline-flex items-center justify-center">
+                      <FluentSearchIcon
+                        className={`${appIconSizeClass} text-[#374151] dark:text-white/90 shrink-0`}
+                      />
+                    </span>
+                  </button>
+                </div>
+                <button
+                  id="btn-dock-mission-control"
+                  type="button"
+                  data-dock-mag-item="true"
+                  onClick={() => {
+                    onCloseStartMenu();
+                    onCloseDirectCommand();
+                    setIsSearchOpen(false);
+                    setIsQuickSettingsOpen(false);
+                    setIsNotificationCenterOpen(false);
+                    setIsTrayOverflowOpen(false);
+                    setIsTaskViewOpen((prev) => !prev);
+                  }}
+                  onMouseEnter={(e) => showTooltip("Mission controls", e)}
+                  onMouseLeave={() => setHoverTooltip(null)}
+                  aria-label="Mission controls"
+                  aria-pressed={isTaskViewOpen}
+                  className={`taskbar-press-btn ${btnSizeClass} rounded-[6px] flex items-center justify-center shrink-0 transition-colors duration-150 cursor-pointer border-none ${
+                    isTaskViewOpen
+                      ? "bg-white/55 dark:bg-white/[0.14]"
+                      : isDockMagnificationEnabled
+                        ? "bg-transparent"
+                        : "hover:bg-black/[0.06] dark:hover:bg-white/[0.08]"
+                  }`}
+                >
+                  <span className="taskbar-press-icon inline-flex items-center justify-center">
+                    <img
+                      src="/assets/aistudio/new_taskview_b01f63c9.png"
+                      alt=""
+                      draggable={false}
+                      className={`${appIconSizeClass} object-contain select-none pointer-events-none`}
+                    />
+                  </span>
+                </button>
                 {showDirectCommand && (
                   <motion.button
                     id="btn-taskbar-direct-command"
