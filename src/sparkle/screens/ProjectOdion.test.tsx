@@ -725,8 +725,8 @@ describe("ProjectOdion", () => {
     expect(screen.queryByText("Under construction")).toBeNull();
     expect(screen.getByText("Device specifications")).toBeInTheDocument();
     expect(screen.getByText("Sodium specifications")).toBeInTheDocument();
-    expect(screen.getByText("27001.Milestone 1")).toBeInTheDocument();
-    expect(screen.getByText("27001_sod27M1.rs_prerelease.2701c")).toBeInTheDocument();
+    expect(screen.getByText("26780.Milestone 1")).toBeInTheDocument();
+    expect(screen.getByText("26780_sod27M1.rs_prerelease.2701c")).toBeInTheDocument();
     expect(screen.getByText("27M1")).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: "Copy device specifications" }));
@@ -992,7 +992,7 @@ describe("ProjectOdion", () => {
     ).toBe(true);
   }, 15000);
 
-  it("verifies Bubbly Glass wallpapers, Dynamic Themes scheduling, custom wallpaper import, boot watermark removal, and Build 27001 / 2701c", async () => {
+  it("verifies Bubbly Glass wallpapers, Dynamic Themes scheduling, custom wallpaper import, boot watermark removal, and Build 26780 / 2701c", async () => {
     // 1. Bubbly Glass Light & Dark exist and no Waves wallpapers remain
     expect(WINDOWS_WALLPAPERS.some((w) => w.id === "bubbly-glass-light")).toBe(true);
     expect(WINDOWS_WALLPAPERS.some((w) => w.id === "bubbly-glass-dark")).toBe(true);
@@ -1012,10 +1012,10 @@ describe("ProjectOdion", () => {
     expect(bootContainer.querySelector("#boot-watermark")).toBeNull();
     unmountBoot();
 
-    // 4. Desktop evaluation watermark shows confidentiality line above Build 27001 / 2701c
+    // 4. Desktop evaluation watermark shows confidentiality line above Build 26780 / 2701c
     const { unmount: unmountWatermark } = render(<EvaluationWatermark />);
     const noScreenshotsLine = screen.getByText("Do not take screenshots of this build");
-    const insiderLine = screen.getByText("Sodium 27 Insider Preview");
+    const insiderLine = screen.getByText("Sodium 27 Insider Preview (Demo experience)");
     expect(noScreenshotsLine).toBeInTheDocument();
     expect(
       Boolean(
@@ -1023,7 +1023,12 @@ describe("ProjectOdion", () => {
       ),
     ).toBe(true);
     expect(
-      screen.getByText(/Evaluation copy\. Build 27001_sod27M1\.rs_prerelease\.2701c/),
+      screen.getByText(/Evaluation copy\. Build 26780_sod27M1\.rs_prerelease\.2701c/),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        /You are trying an early demo of the upcoming Sodium 27M1 massive UI overhaul/,
+      ),
     ).toBeInTheDocument();
     unmountWatermark();
 

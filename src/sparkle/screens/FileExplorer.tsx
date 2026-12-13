@@ -400,7 +400,7 @@ const SEEDED_SYSTEM_ENTRIES: ExplorerEntry[] = [
     isFavorite: true,
     linkedSource: "system",
     textContent:
-      "Presentation Outline: Evolution of Desktop Interfaces\n\n1. Classic Desktop Metaphor\n2. Aero Glass & Depth\n3. Flat Minimalism\n4. Fluent Design & Mica Material (Build 27001)",
+      "Presentation Outline: Evolution of Desktop Interfaces\n\n1. Classic Desktop Metaphor\n2. Aero Glass & Depth\n3. Flat Minimalism\n4. Fluent Design & Mica Material (Build 26780)",
   },
   // Downloads
   {
@@ -504,16 +504,16 @@ const SEEDED_SYSTEM_ENTRIES: ExplorerEntry[] = [
   {
     id: "sys-desk-welcome",
     parentId: "dir-desktop",
-    name: "Welcome to Build 27001.txt",
+    name: "Welcome to Build 26780.txt",
     kind: "text",
     sizeBytes: 4200,
     modifiedAt: Date.now() - 1000 * 60 * 45,
     locationLabel: "Desktop",
-    pathLabel: "C:\\Users\\Sodium\\Desktop\\Welcome to Build 27001.txt",
+    pathLabel: "C:\\Users\\Sodium\\Desktop\\Welcome to Build 26780.txt",
     status: "local",
     linkedSource: "system",
     textContent:
-      "Sodium OS — Insider Preview Build 27001\n\nIncludes:\n- WinUI 3 Flow Explorer with Tabs & Details Pane\n- Mica Widgets Dashboard\n- HTML Writer Live Code Editor\n- Settings & Quick Controls",
+      "Sodium OS — Insider Preview Build 26780\n\nIncludes:\n- WinUI 3 Flow Explorer with Tabs & Details Pane\n- Mica Widgets Dashboard\n- HTML Writer Live Code Editor\n- Settings & Quick Controls",
   },
   {
     id: "sys-desk-pc-settings",
@@ -703,16 +703,16 @@ const SEEDED_SYSTEM_ENTRIES: ExplorerEntry[] = [
   {
     id: "sys-c-win-build",
     parentId: "dir-drive-c-win",
-    name: "build_27001_manifest.txt",
+    name: "build_26780_manifest.txt",
     kind: "text",
     sizeBytes: 9420,
     modifiedAt: Date.now() - 1000 * 60 * 700,
     locationLabel: "Sodium",
-    pathLabel: "C:\\Sodium\\build_27001_manifest.txt",
+    pathLabel: "C:\\Sodium\\build_26780_manifest.txt",
     status: "local",
     linkedSource: "system",
     textContent:
-      "Sodium 27 (Milestone 1) Insider Preview\nBuild: 27001_sod27M1.rs_prerelease.2701c\nShell: Sodium Desktop Environment\nDesign System: WinUI 3 + Mica",
+      "Sodium 27 (Milestone 1) Insider Preview\nBuild: 26780_sod27M1.rs_prerelease.2701c\nShell: Sodium Desktop Environment\nDesign System: WinUI 3 + Mica",
   },
   // Data (D:) items
   {
@@ -4463,7 +4463,7 @@ export const FileExplorer: React.FC<FileExplorerProps> = ({ navigate, routeState
               <FeedbackStyleSettings
                 motionKey={`${activeTabId}-dir-settings`}
                 appName="Flow Explorer"
-                versionLabel="Version: 27.27001.0"
+                versionLabel="Version: 27.26780.0"
                 sections={[
                   {
                     kind: "radio",
