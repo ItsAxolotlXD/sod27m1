@@ -802,6 +802,7 @@ describe("ProjectOdion", () => {
 
     const expectedInsiderFeatures = getViveFeatures().filter((f) => f.key !== "floatBar");
     expect(expectedInsiderFeatures.map((f) => f.name)).toEqual([
+      "New system font",
       "Touch Keyboard",
       "Use Flumojs",
       "Natural Language Searching",

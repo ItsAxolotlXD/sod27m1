@@ -36,6 +36,7 @@ export interface SystemSettings {
   dockToSidebar: boolean;
   fontScale: number; // 0: Cực nhỏ, 1: Nhỏ, 2: Trung bình, 3: Lớn, 4: Cực lớn
   fontScaleVersion?: number;
+  newSystemFont: boolean;
   autoScrollBanner: boolean;
   autoHideSidebar: boolean;
   hoverToExpand: boolean;
@@ -177,6 +178,7 @@ export const DEFAULT_SETTINGS: SystemSettings = {
   dockToSidebar: true,
   fontScale: 2, // Mặc định là "Trung bình" (quy chuẩn chuẩn cho cả desktop nhỏ và mobile)
   fontScaleVersion: 2,
+  newSystemFont: false,
   autoScrollBanner: true,
   autoHideSidebar: false,
   hoverToExpand: true,
@@ -444,6 +446,10 @@ export const getStoredSettings = (): SystemSettings => {
       return {
         ...DEFAULT_SETTINGS,
         ...parsed,
+        newSystemFont:
+          typeof parsed.newSystemFont === "boolean"
+            ? parsed.newSystemFont
+            : DEFAULT_SETTINGS.newSystemFont,
         reduceAllMotion: DEMO_ANIMATIONS_LOCKED ? true : reduceAllMotion,
         animateWindows: DEMO_ANIMATIONS_LOCKED ? false : animateWindows,
         animateWindowsVersion: 2,
@@ -773,12 +779,12 @@ export const applySystemSettings = (settings: SystemSettings) => {
   if (typeof document === "undefined") return;
 
   // Granular motion settings + legacy Reduce All Motion (Accessibility -> Animation)
-    const motionAllowed = !DEMO_ANIMATIONS_LOCKED && !settings.reduceAllMotion;
-    const animWindows = settings.animateWindows !== false && motionAllowed;
-    const animDock = settings.animateDock !== false && motionAllowed;
-    const animDockFlyouts = settings.animateDockFlyouts !== false && motionAllowed;
-    const animContextualMenus = settings.animateContextualMenus !== false && motionAllowed;
-    const animControls = settings.animateControls !== false && motionAllowed;
+  const motionAllowed = !DEMO_ANIMATIONS_LOCKED && !settings.reduceAllMotion;
+  const animWindows = settings.animateWindows !== false && motionAllowed;
+  const animDock = settings.animateDock !== false && motionAllowed;
+  const animDockFlyouts = settings.animateDockFlyouts !== false && motionAllowed;
+  const animContextualMenus = settings.animateContextualMenus !== false && motionAllowed;
+  const animControls = settings.animateControls !== false && motionAllowed;
   const isReduceAllMotion =
     Boolean(settings.reduceAllMotion) ||
     (!animWindows && !animDock && !animDockFlyouts && !animContextualMenus && !animControls);
@@ -911,9 +917,10 @@ export const applySystemSettings = (settings: SystemSettings) => {
     document.documentElement.style.setProperty("--spatial-glass-blur", `${blurPx}px`);
   }
 
-  // Apply font scale
+  // Apply font scale and optional system-wide typeface
   const scaleVal = FONT_SCALE_CONFIG[settings.fontScale]?.scale || "1";
   document.documentElement.style.setProperty("--waves-font-scale", scaleVal);
+  document.documentElement.classList.toggle("new-system-font", Boolean(settings.newSystemFont));
 
   // Apply keyboard sound preference
   keyboardSound.setEnabled(settings.keyboardSoundEnabled !== false);

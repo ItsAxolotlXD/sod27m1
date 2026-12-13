@@ -157,6 +157,12 @@ html.light-mode .fluent-context-menu {
     format("woff2");
 }
 
+html.new-system-font,
+html.new-system-font body,
+html.new-system-font body * {
+  font-family: "Inter", "Segoe UI", system-ui, sans-serif !important;
+}
+
 /* Global magenta text highlight/selection: #d946ef in light mode, #ff2d92 in dark mode */
 ::selection {
   background-color: #d946ef !important;
