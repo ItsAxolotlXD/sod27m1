@@ -2,7 +2,6 @@ import React, { useEffect, useRef, useState } from "react";
 import { AnimatePresence } from "motion/react";
 import {
   Calendar,
-  Clock,
   Droplets,
   LayoutGrid,
   MapPin,
@@ -26,10 +25,14 @@ import {
 import { showAppToast } from "../utils/toast";
 import { WindowsContextMenu } from "./WindowsContextMenu";
 import {
+  CALENDAR_STYLE_OPTIONS,
   CITY_WEATHER_DATA,
+  CLOCK_MODE_OPTIONS,
+  CalendarWidgetFace,
   ClockWidgetFace,
   CountdownRing,
   FluentWeatherIcon,
+  getWidgetShortLabel,
   loadWidgetsPrefs,
   saveWidgetsPrefs,
   WIDGET_CATALOG,
@@ -40,9 +43,12 @@ import {
   Fluent3DDrawsIcon,
   Fluent3DGalleryIcon,
   Fluent3DHtmlWriterIcon,
+  Fluent3DNotepadIcon,
   Fluent3DNotesIcon,
   Fluent3DPhotopeaIcon,
 } from "./Fluent3DIcons";
+import { NotesQuickWidget, getActiveNotesWidgetPlainText } from "./NotesQuickWidget";
+import { dispatchOpenInSlateboard } from "../utils/fileAssociations";
 
 interface DesktopWidgetsLayerProps {
   onLaunchRoute: (route: string, state?: Record<string, unknown>) => void;
@@ -145,7 +151,7 @@ export const DesktopWidgetsLayer: React.FC<DesktopWidgetsLayerProps> = ({
   }, []);
 
   useEffect(() => {
-    if (!widgets.some((w) => w.widgetId === "clock")) return;
+    if (!widgets.some((w) => w.widgetId === "clock" || w.widgetId === "calendar")) return;
     setClockNow(new Date());
     const id = window.setInterval(() => setClockNow(new Date()), 1000);
     return () => window.clearInterval(id);
@@ -245,7 +251,7 @@ export const DesktopWidgetsLayer: React.FC<DesktopWidgetsLayerProps> = ({
   if (widgets.length === 0) return null;
 
   const surfaceClass =
-    "windows-mica-frame rounded-[12px] border border-black/15 dark:border-white/[0.14] shadow-[0_16px_42px_rgba(0,0,0,0.34)] ring-1 ring-black/5 dark:ring-white/[0.06] text-[#111827] dark:text-white select-none";
+    "windows-mica-frame rounded-[12px] border-0 shadow-[0_16px_42px_rgba(0,0,0,0.34)] text-[#111827] dark:text-white select-none";
   const mutedStyle: React.CSSProperties = {
     color: isLightMode ? "rgba(17, 24, 39, 0.65)" : "rgba(255, 255, 255, 0.68)",
   };
@@ -644,40 +650,33 @@ export const DesktopWidgetsLayer: React.FC<DesktopWidgetsLayerProps> = ({
       case "clock": {
         const mode = widgetsPrefs.clockMode === "digital" ? "digital" : "analog";
         return (
-          <div className="p-3.5 space-y-2">
-            <div className="flex items-center justify-between gap-2">
-              <div className="flex items-center gap-1.5 text-[12.5px] font-semibold">
-                <Clock className="w-3.5 h-3.5 text-[#0078d4] dark:text-[#4cc2ff] fluent-3d-icon" />
-                <span>Calendar and Clock</span>
-              </div>
-              <div className="flex items-center p-0.5 rounded-[6px] bg-black/[0.06] dark:bg-white/[0.08]">
-                {(["analog", "digital"] as const).map((opt) => {
-                  const active = mode === opt;
-                  return (
-                    <button
-                      key={opt}
-                      type="button"
-                      onClick={() => {
-                        const nextPrefs: WidgetsPreferences = { ...widgetsPrefs, clockMode: opt };
-                        setWidgetsPrefs(nextPrefs);
-                        saveWidgetsPrefs(nextPrefs);
-                      }}
-                      className={`px-2 py-0.5 rounded-[4px] text-[10px] font-medium transition-colors cursor-pointer border-none whitespace-nowrap ${
-                        active
-                          ? "bg-white dark:bg-white/[0.18] shadow-xs font-semibold"
-                          : "bg-transparent opacity-70 hover:opacity-100"
-                      }`}
-                    >
-                      {opt === "analog" ? "Analog" : "Digital"}
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-            <ClockWidgetFace mode={mode} now={clockNow} isLightMode={isLightMode} compact />
-          </div>
+          <button
+            type="button"
+            onClick={() => onLaunchRoute("/clock")}
+            aria-label={`Open Clock (${mode})`}
+            className="w-full h-[196px] p-0 flex items-center justify-center border-none bg-transparent cursor-pointer"
+          >
+            <ClockWidgetFace mode={mode} now={clockNow} isLightMode={isLightMode} fullFace />
+          </button>
         );
       }
+
+      case "calendar":
+        return (
+          <div className="h-[196px]">
+            <CalendarWidgetFace
+              size="small"
+              now={clockNow}
+              smallStyle={widgetsPrefs.calendarSmallStyle || "red-header"}
+              isLightMode={isLightMode}
+              compactDesktop
+              onOpenCalendar={() => onLaunchRoute("/clock", { appSection: "calendar" })}
+            />
+          </div>
+        );
+
+      case "notes":
+        return <NotesQuickWidget size="small" compactDesktop />;
 
       default: {
         const meta = WIDGET_CATALOG.find((c) => c.id === item.widgetId);
@@ -702,11 +701,13 @@ export const DesktopWidgetsLayer: React.FC<DesktopWidgetsLayerProps> = ({
       >
         {widgets.map((w) => {
           const cat = WIDGET_CATALOG.find((c) => c.id === w.widgetId);
+          const shortLabel = getWidgetShortLabel(w.widgetId);
+          const isSquareDesktopWidget = w.widgetId === "clock" || w.widgetId === "calendar";
           return (
             <div
               key={w.id}
               data-desktop-widget="true"
-              style={{ left: w.x, top: w.y, width: 272 }}
+              style={{ left: w.x, top: w.y, width: isSquareDesktopWidget ? 196 : 272 }}
               onPointerDown={(e) => {
                 if (e.button !== 0) return;
                 const t = e.target as HTMLElement | null;
@@ -734,14 +735,29 @@ export const DesktopWidgetsLayer: React.FC<DesktopWidgetsLayerProps> = ({
                 onClearMenus?.();
                 setContextMenu({ x: e.clientX, y: e.clientY, item: w });
               }}
-              className={`pointer-events-auto absolute ${surfaceClass} ${
-                draggingId === w.id
-                  ? "cursor-grabbing ring-2 ring-[#4cc2ff]/70 scale-[1.01]"
-                  : "cursor-grab"
-              } transition-shadow`}
+              className="pointer-events-auto absolute flex flex-col items-center"
               title={`${cat?.title || w.widgetId} — Drag to move or right-click to unpin`}
             >
-              {renderWidgetBody(w)}
+              <div
+                className={`w-full ${surfaceClass} ${
+                  draggingId === w.id
+                    ? "cursor-grabbing ring-2 ring-[#4cc2ff]/70 scale-[1.01]"
+                    : "cursor-grab"
+                } transition-shadow`}
+              >
+                {renderWidgetBody(w)}
+              </div>
+              <span
+                data-widget-label="true"
+                style={{
+                  color: "#ffffff",
+                  textShadow: "none",
+                  filter: "none",
+                }}
+                className="mt-1.5 w-full text-[12px] leading-[1.2] font-medium text-center truncate px-1 pointer-events-none select-none"
+              >
+                {shortLabel}
+              </span>
             </div>
           );
         })}
@@ -756,6 +772,55 @@ export const DesktopWidgetsLayer: React.FC<DesktopWidgetsLayerProps> = ({
             ariaLabel="Desktop widget options"
             onClose={() => setContextMenu(null)}
             items={[
+              ...(contextMenu.item.widgetId === "clock"
+                ? CLOCK_MODE_OPTIONS.map((opt) => ({
+                    id: `desk-clock-mode-${opt.id}`,
+                    label: opt.label,
+                    checked: (widgetsPrefs.clockMode || "analog") === opt.id,
+                    onSelect: () => {
+                      const nextPrefs: WidgetsPreferences = {
+                        ...widgetsPrefs,
+                        clockMode: opt.id,
+                      };
+                      setWidgetsPrefs(nextPrefs);
+                      saveWidgetsPrefs(nextPrefs);
+                    },
+                  }))
+                : []),
+              ...(contextMenu.item.widgetId === "calendar"
+                ? CALENDAR_STYLE_OPTIONS.map((opt) => ({
+                    id: `desk-cal-style-${opt.id}`,
+                    label: opt.label,
+                    checked: (widgetsPrefs.calendarSmallStyle || "red-header") === opt.id,
+                    onSelect: () => {
+                      const nextPrefs: WidgetsPreferences = {
+                        ...widgetsPrefs,
+                        calendarSmallStyle: opt.id,
+                      };
+                      setWidgetsPrefs(nextPrefs);
+                      saveWidgetsPrefs(nextPrefs);
+                    },
+                  }))
+                : []),
+              ...(contextMenu.item.widgetId === "notes"
+                ? [
+                    {
+                      id: "desk-widget-open-slateboard",
+                      label: "Open in Slateboard",
+                      icon: <Fluent3DNotepadIcon className="w-4 h-4" />,
+                      onSelect: () => {
+                        const { id: noteId, text } = getActiveNotesWidgetPlainText();
+                        dispatchOpenInSlateboard({
+                          id: noteId ? `notes-widget-${noteId}` : "notes-widget-quick",
+                          name: "Quick Note.txt",
+                          textContent: text,
+                          fileExtension: "txt",
+                        });
+                        onLaunchRoute("/notepad");
+                      },
+                    },
+                  ]
+                : []),
               {
                 id: "desk-widget-open-board",
                 label: "Open Widgets board",

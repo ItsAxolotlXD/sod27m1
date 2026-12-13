@@ -780,7 +780,7 @@ export const ReimaginedTopBar: React.FC<ReimaginedTopBarProps> = ({
               style={{
                 backgroundColor: isLightMode
                   ? "rgba(255, 255, 255, 0.6)"
-                  : "rgba(255, 255, 255, 0.14)",
+                  : "rgba(15, 17, 22, 0.56)",
               }}
               className="h-[30px] rounded-full p-[2px] flex items-center border-0 outline-none transition-colors"
             >
@@ -803,7 +803,7 @@ export const ReimaginedTopBar: React.FC<ReimaginedTopBarProps> = ({
                         : "text-[#111827]/75 hover:text-[#111827]"
                       : isSearchOpen
                         ? "text-white font-medium"
-                        : "text-white/80 hover:text-white"
+                        : "text-white/85 hover:text-white"
                   }`}
                 >
                   <SearchSparkle24Regular
@@ -829,8 +829,8 @@ export const ReimaginedTopBar: React.FC<ReimaginedTopBarProps> = ({
                         ? "bg-white text-[#111827]"
                         : "bg-white/95 hover:bg-white text-[#111827]"
                       : isCenterMenuOpen
-                        ? "bg-white/[0.24] text-white"
-                        : "bg-white/[0.14] hover:bg-white/[0.20] text-white"
+                        ? "bg-[#383f4f] text-white"
+                        : "bg-[#2b303c]/95 hover:bg-[#343a48] text-white"
                   }`}
                 >
                   {activeTab ? (
@@ -1022,7 +1022,7 @@ export const ReimaginedTopBar: React.FC<ReimaginedTopBarProps> = ({
               title={userProfile.displayName}
               className={`w-[28px] h-[28px] rounded-full text-[10.5px] font-semibold flex items-center justify-center overflow-hidden cursor-pointer hover:opacity-90 active:scale-95 transition-all shrink-0 ${
                 isLightMode
-                  ? "bg-white/80 text-[#111827] border border-black/10 shadow-[0_1px_3px_rgba(0,0,0,0.08)]"
+                  ? "bg-black/[0.08] hover:bg-black/[0.13] text-[#111827] border border-black/[0.12]"
                   : "bg-white/20 text-white border border-white/[0.16]"
               }`}
             >

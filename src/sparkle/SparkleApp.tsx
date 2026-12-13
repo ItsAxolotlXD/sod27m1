@@ -175,7 +175,7 @@ export function getRouteTitle(route: string, channel?: Channel): string {
   if (route.startsWith("/search")) return "Search";
   if (route.startsWith("/about")) return "About";
   if (route.startsWith("/sodver")) return "About Sodium";
-  if (route.startsWith("/add-widgets")) return "Add widgets";
+  if (route.startsWith("/add-widgets")) return "Widgets picker";
   if (route.startsWith("/auth") || route.startsWith("/reset-password")) return "Account";
   const clean = route.replace(/^\//, "").split(/[/?#]/)[0];
   return clean ? clean.charAt(0).toUpperCase() + clean.slice(1) : "Home";
@@ -525,8 +525,8 @@ export default function App() {
         routePath && (routePath === "/add-widgets" || routePath.startsWith("/add-widgets/")),
       );
       if (isAddWidgetsRoute) {
-        const awW = Math.min(920, Math.max(540, availW - 48));
-        const awH = Math.min(620, Math.max(420, availH - 48));
+        const awW = Math.min(980, Math.max(580, availW - 48));
+        const awH = Math.min(640, Math.max(440, availH - 48));
         const awX = Math.max(minX, Math.round(minX + (availW - awW) / 2));
         const awY = Math.max(minY, Math.round(minY + (availH - awH) / 2));
         return {
@@ -2605,7 +2605,7 @@ export default function App() {
         return <Sodver navigate={activeNav} onClose={onCloseWindow || (() => activeNav("/"))} />;
 
       case "/add-widgets":
-        return <AddWidgets navigate={activeNav} />;
+        return <AddWidgets navigate={activeNav} onClose={onCloseWindow} />;
 
       default:
         return (

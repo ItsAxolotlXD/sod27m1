@@ -2143,7 +2143,7 @@ export const Fluent3DWeatherIcon: React.FC<Fluent3DIconProps> = ({
   </svg>
 );
 
-// 22. Notepad - 3D Fluent Windows 11 Teal/Blue Spiral Ruled Notepad Icon
+// 22. Slateboard - 3D Fluent Yellow Spiral Ruled Notepad Icon
 export const Fluent3DNotepadIcon: React.FC<Fluent3DIconProps> = ({
   className = "w-5 h-5",
   style,
@@ -2164,8 +2164,8 @@ export const Fluent3DNotepadIcon: React.FC<Fluent3DIconProps> = ({
         y2="29"
         gradientUnits="userSpaceOnUse"
       >
-        <stop offset="0%" stopColor="#0E7490" />
-        <stop offset="100%" stopColor="#155E75" />
+        <stop offset="0%" stopColor="#D97706" />
+        <stop offset="100%" stopColor="#92400E" />
       </linearGradient>
       <linearGradient
         id="fl3d_notepad_page"
@@ -2175,9 +2175,9 @@ export const Fluent3DNotepadIcon: React.FC<Fluent3DIconProps> = ({
         y2="27"
         gradientUnits="userSpaceOnUse"
       >
-        <stop offset="0%" stopColor="#A5F3FC" />
-        <stop offset="48%" stopColor="#38BDF8" />
-        <stop offset="100%" stopColor="#0284C7" />
+        <stop offset="0%" stopColor="#FEF08A" />
+        <stop offset="50%" stopColor="#FACC15" />
+        <stop offset="100%" stopColor="#EAB308" />
       </linearGradient>
       <linearGradient
         id="fl3d_notepad_top"
@@ -2187,8 +2187,8 @@ export const Fluent3DNotepadIcon: React.FC<Fluent3DIconProps> = ({
         y2="10"
         gradientUnits="userSpaceOnUse"
       >
-        <stop offset="0%" stopColor="#67E8F9" />
-        <stop offset="100%" stopColor="#0EA5E9" />
+        <stop offset="0%" stopColor="#FDE047" />
+        <stop offset="100%" stopColor="#F59E0B" />
       </linearGradient>
       <filter id="fl3d_notepad_shadow" x="-15%" y="-15%" width="130%" height="130%">
         <feDropShadow dx="0" dy="1.4" stdDeviation="1.1" floodColor="#000" floodOpacity="0.28" />
@@ -2205,14 +2205,14 @@ export const Fluent3DNotepadIcon: React.FC<Fluent3DIconProps> = ({
         fill="url(#fl3d_notepad_top)"
       />
       {/* Spiral rings */}
-      <rect x="8.5" y="3" width="2.2" height="5.2" rx="1.1" fill="#1E293B" />
-      <rect x="12.9" y="3" width="2.2" height="5.2" rx="1.1" fill="#1E293B" />
-      <rect x="17.3" y="3" width="2.2" height="5.2" rx="1.1" fill="#1E293B" />
-      <rect x="21.7" y="3" width="2.2" height="5.2" rx="1.1" fill="#1E293B" />
+      <rect x="8.5" y="3" width="2.2" height="5.2" rx="1.1" fill="#451A03" />
+      <rect x="12.9" y="3" width="2.2" height="5.2" rx="1.1" fill="#451A03" />
+      <rect x="17.3" y="3" width="2.2" height="5.2" rx="1.1" fill="#451A03" />
+      <rect x="21.7" y="3" width="2.2" height="5.2" rx="1.1" fill="#451A03" />
       {/* Ruled text lines */}
-      <rect x="9" y="13.5" width="14" height="1.8" rx="0.9" fill="#FFFFFF" fillOpacity="0.95" />
-      <rect x="9" y="17.5" width="14" height="1.8" rx="0.9" fill="#FFFFFF" fillOpacity="0.88" />
-      <rect x="9" y="21.5" width="9.5" height="1.8" rx="0.9" fill="#FFFFFF" fillOpacity="0.82" />
+      <rect x="9" y="13.5" width="14" height="1.8" rx="0.9" fill="#92400E" fillOpacity="0.72" />
+      <rect x="9" y="17.5" width="14" height="1.8" rx="0.9" fill="#92400E" fillOpacity="0.62" />
+      <rect x="9" y="21.5" width="9.5" height="1.8" rx="0.9" fill="#92400E" fillOpacity="0.55" />
     </g>
   </svg>
 );

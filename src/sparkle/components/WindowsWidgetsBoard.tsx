@@ -4,11 +4,8 @@ import { createPortal } from "react-dom";
 import { motion, AnimatePresence } from "motion/react";
 import {
   Plus,
-  MoreHorizontal,
   ChevronDown,
-  ChevronRight,
   RotateCw,
-  Check,
   Play,
   Pause,
   RotateCcw,
@@ -46,15 +43,20 @@ import {
   Fluent3DScreenbugIcon,
   Fluent3DCameraIcon,
   Fluent3DNotesIcon,
+  Fluent3DNotepadIcon,
   Fluent3DGalleryIcon,
   Fluent3DWatchPreviewIcon,
 } from "./Fluent3DIcons";
-import { contextMenuMotionProps, flyoutPanelClassName, flyoutPanelStyle } from "./FlyoutDropdown";
 import { useCityWeather } from "../hooks/useCityWeather";
+import { NotesQuickWidget, getActiveNotesWidgetPlainText } from "./NotesQuickWidget";
+import { dispatchOpenInSlateboard } from "../utils/fileAssociations";
+import { WindowsContextMenu, type WindowsContextMenuItem } from "./WindowsContextMenu";
 
 export type WidgetId =
+  | "calendar"
   | "weather"
   | "clock"
+  | "notes"
   | "photos"
   | "markets"
   | "tips"
@@ -69,6 +71,8 @@ export type WidgetId =
   | "sports"
   | "events"
   | "todays-moment";
+
+export type CalendarSmallStyle = "red-header" | "minimal" | "month";
 
 export interface CityWeather {
   id: string;
@@ -183,7 +187,14 @@ export const WIDGET_SIZE_OPTIONS: Array<{
 
 export function getDefaultWidgetSize(id: WidgetId): WidgetSize {
   if (id === "photos") return "large";
-  if (id === "weather" || id === "markets" || id === "daily-wonder") return "wide";
+  if (
+    id === "weather" ||
+    id === "markets" ||
+    id === "daily-wonder" ||
+    id === "notes" ||
+    id === "calendar"
+  )
+    return "wide";
   return "small";
 }
 
@@ -198,6 +209,23 @@ export function getWidgetSize(
   return getDefaultWidgetSize(id);
 }
 
+export function getWidgetShortLabel(id: WidgetId | string): string {
+  switch (id) {
+    case "calendar":
+      return "Calendar";
+    case "clock":
+      return "Clock";
+    case "games":
+      return "Games";
+    case "focus-session":
+      return "Focus";
+    case "events":
+      return "Events";
+    default:
+      return WIDGET_CATALOG.find((c) => c.id === id)?.title || id;
+  }
+}
+
 export interface WidgetsPreferences {
   enabledWidgets: WidgetId[];
   discoverEnabled: boolean;
@@ -205,7 +233,10 @@ export interface WidgetsPreferences {
   selectedCityId: string;
   newLookDiscover: boolean;
   clockMode?: "analog" | "digital";
+  calendarSmallStyle?: CalendarSmallStyle;
   clockSeeded?: boolean;
+  notesSeeded?: boolean;
+  calendarSeeded?: boolean;
   layoutV2Seeded?: boolean;
   widgetSizes?: Partial<Record<WidgetId, WidgetSize>>;
   notificationsEnabled: {
@@ -230,17 +261,22 @@ const LEGACY_DEFAULT_ENABLED_WIDGETS: WidgetId[] = [
 ];
 
 export const DEFAULT_WIDGETS_PREFS: WidgetsPreferences = {
-  enabledWidgets: ["clock", "tips", "weather", "photos"],
+  enabledWidgets: ["calendar", "clock", "tips", "notes", "weather", "photos"],
   discoverEnabled: false,
   openOnHover: false,
   selectedCityId: "hanoi",
   newLookDiscover: false,
   clockMode: "analog",
+  calendarSmallStyle: "red-header",
   clockSeeded: true,
+  notesSeeded: true,
+  calendarSeeded: true,
   layoutV2Seeded: true,
   widgetSizes: {
+    calendar: "wide",
     clock: "small",
     tips: "small",
+    notes: "wide",
     weather: "wide",
     photos: "large",
   },
@@ -280,6 +316,25 @@ export function loadWidgetsPrefs(): WidgetsPreferences {
         clockSeeded = true;
       }
 
+      let notesSeeded = Boolean(parsed.notesSeeded);
+      if (parsed.layoutV2Seeded && !notesSeeded && !enabledWidgets.includes("notes")) {
+        const tipsIdx = enabledWidgets.indexOf("tips");
+        const insertIdx = tipsIdx >= 0 ? tipsIdx + 1 : Math.min(2, enabledWidgets.length);
+        enabledWidgets.splice(insertIdx, 0, "notes");
+        notesSeeded = true;
+      }
+
+      let calendarSeeded = Boolean(parsed.calendarSeeded);
+      if (parsed.layoutV2Seeded && !calendarSeeded && !enabledWidgets.includes("calendar")) {
+        enabledWidgets.unshift("calendar");
+        calendarSeeded = true;
+      }
+
+      const calendarSmallStyle: CalendarSmallStyle =
+        parsed.calendarSmallStyle === "minimal" || parsed.calendarSmallStyle === "month"
+          ? parsed.calendarSmallStyle
+          : "red-header";
+
       const rawSizes =
         parsed.widgetSizes && typeof parsed.widgetSizes === "object" ? parsed.widgetSizes : {};
 
@@ -290,7 +345,10 @@ export function loadWidgetsPrefs(): WidgetsPreferences {
           ? parsed.selectedCityId
           : "hanoi",
         clockMode,
+        calendarSmallStyle,
         clockSeeded,
+        notesSeeded: parsed.layoutV2Seeded ? true : notesSeeded,
+        calendarSeeded: true,
         layoutV2Seeded: true,
         widgetSizes: {
           ...DEFAULT_WIDGETS_PREFS.widgetSizes,
@@ -323,6 +381,13 @@ export interface WidgetCatalogEntry {
 }
 
 export const WIDGET_CATALOG: WidgetCatalogEntry[] = [
+  {
+    id: "calendar",
+    title: "Calendar",
+    description: "iOS/macOS-style date card, full month grid, and daily weather.",
+    accentColor: "#e11d48",
+    size: "wide",
+  },
   {
     id: "games",
     title: "Casual Games",
@@ -371,6 +436,13 @@ export const WIDGET_CATALOG: WidgetCatalogEntry[] = [
     description: "Stay in flow with a built-in Pomodoro focus timer.",
     accentColor: "#10b981",
     size: "compact",
+  },
+  {
+    id: "notes",
+    title: "Notes",
+    description: "Jot down quick notes synced with Sodium Notes.",
+    accentColor: "#f59e0b",
+    size: "wide",
   },
   {
     id: "phone-link",
@@ -601,7 +673,7 @@ export const CountdownRing: React.FC<{ daysLeft: number; totalDays?: number; siz
         })}
       </svg>
       <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
-        <span className="text-[17px] font-semibold tabular-nums tracking-tight">
+        <span className="text-[18px] font-semibold tabular-nums tracking-tight">
           {daysLeft} days
         </span>
       </div>
@@ -609,13 +681,36 @@ export const CountdownRing: React.FC<{ daysLeft: number; totalDays?: number; siz
   );
 };
 
-// Shared Live Analog & Digital Clock Widget Face
+export const CLOCK_MODE_OPTIONS: Array<{ id: "analog" | "digital"; label: string }> = [
+  { id: "analog", label: "Analog" },
+  { id: "digital", label: "Digital" },
+];
+
+function getSquircleEdgeRadius(angleRad: number, halfExtent: number, cornerRadius: number): number {
+  const ax = Math.abs(Math.cos(angleRad));
+  const ay = Math.abs(Math.sin(angleRad));
+  const inner = Math.max(0, halfExtent - cornerRadius);
+
+  if (ax > 1e-6 && (halfExtent / ax) * ay <= inner) {
+    return halfExtent / ax;
+  }
+  if (ay > 1e-6 && (halfExtent / ay) * ax <= inner) {
+    return halfExtent / ay;
+  }
+
+  const b = (ax + ay) * inner;
+  const c = 2 * inner * inner - cornerRadius * cornerRadius;
+  return b + Math.sqrt(Math.max(0, b * b - c));
+}
+
+// Shared Live Analog & Digital Squircle Clock Widget Face
 export const ClockWidgetFace: React.FC<{
   mode: "analog" | "digital";
   now: Date;
   isLightMode: boolean;
   compact?: boolean;
-}> = ({ mode, now, isLightMode, compact = false }) => {
+  fullFace?: boolean;
+}> = ({ mode, now, isLightMode, compact = false, fullFace = false }) => {
   const [clockPrefs, setClockPrefs] = useState(() => loadOdionSettings());
 
   useEffect(() => {
@@ -633,7 +728,6 @@ export const ClockWidgetFace: React.FC<{
   const minutes = parts.minutes;
   const seconds = parts.seconds;
   const ampm = parts.ampm;
-  const pad2 = (n: number) => String(n).padStart(2, "0");
 
   const secDeg = seconds * 6;
   const minDeg = minutes * 6 + seconds * 0.1;
@@ -641,36 +735,203 @@ export const ClockWidgetFace: React.FC<{
 
   const dateLine = parts.longDate.replace(/,\s*\d{4}$/, "");
   const timeZoneName = parts.timeZone;
+  const displayTime = clockPrefs.use24HourClock ? parts.timeWithoutPeriod : parts.hour12Text;
 
-  if (mode === "digital") {
-    return (
-      <div className={`flex flex-col justify-center ${compact ? "py-1.5" : "py-2.5"}`}>
-        <div className="flex items-baseline gap-2">
-          <span className="text-[36px] font-light leading-none tracking-tight tabular-nums">
-            {clockPrefs.use24HourClock ? parts.timeWithoutPeriod : parts.hour12Text}
-          </span>
-          <div className="flex flex-col leading-tight">
-            <span
-              className="text-[13px] font-semibold tabular-nums"
-              style={{ color: isLightMode ? "#0067c0" : "#4cc2ff" }}
+  const tickColorMajor = isLightMode ? "#4b5563" : "#e4e4e7";
+  const tickColorMinor = isLightMode ? "#cbd5e1" : "rgba(255,255,255,0.24)";
+  const handMainColor = isLightMode ? "#111827" : "#f8fafc";
+  const secondHandColor = "#ff9500";
+
+  const renderDialSvg = (sizeClassName: string) => {
+    if (mode === "digital") {
+      return (
+        <svg
+          viewBox="0 0 200 200"
+          data-clock-face="digital"
+          className={sizeClassName}
+          aria-label={`Digital clock showing ${clockPrefs.use24HourClock ? parts.timeWithoutPeriod : `${parts.hour12Text} ${ampm}`}`}
+        >
+          {Array.from({ length: 60 }).map((_, idx) => {
+            const angleRad = ((idx * 6 - 90) * Math.PI) / 180;
+            const rOuter = getSquircleEdgeRadius(angleRad, 95.5, 36);
+            const rInner = rOuter - 8.5;
+            const isElapsed = idx <= seconds;
+            const remainSpan = Math.max(1, 59 - seconds);
+            const remainProgress = (idx - seconds) / remainSpan;
+            const strokeColor = isElapsed
+              ? isLightMode
+                ? "#52525b"
+                : "#f4f4f5"
+              : isLightMode
+                ? `rgba(113, 113, 122, ${(0.18 + remainProgress * 0.34).toFixed(2)})`
+                : `rgba(255, 255, 255, ${(0.16 + remainProgress * 0.24).toFixed(2)})`;
+            return (
+              <line
+                key={idx}
+                data-clock-tick={isElapsed ? "active" : "muted"}
+                x1={100 + Math.cos(angleRad) * rInner}
+                y1={100 + Math.sin(angleRad) * rInner}
+                x2={100 + Math.cos(angleRad) * rOuter}
+                y2={100 + Math.sin(angleRad) * rOuter}
+                stroke={strokeColor}
+                strokeWidth="2.8"
+                strokeLinecap="round"
+              />
+            );
+          })}
+          <text
+            x="100"
+            y={clockPrefs.use24HourClock ? "102" : "96"}
+            textAnchor="middle"
+            dominantBaseline="central"
+            fill={isLightMode ? "#09090b" : "#ffffff"}
+            fontSize={displayTime.length >= 5 ? "86" : "92"}
+            fontWeight="700"
+            letterSpacing="-1.5"
+            style={{
+              fontFamily:
+                "'Barlow Condensed', 'DIN Condensed', 'Arial Narrow', system-ui, sans-serif",
+              fontVariantNumeric: "tabular-nums",
+            }}
+          >
+            {displayTime}
+          </text>
+          {!clockPrefs.use24HourClock && (
+            <text
+              x="100"
+              y="150"
+              textAnchor="middle"
+              dominantBaseline="central"
+              fill={isLightMode ? "#71717a" : "rgba(255,255,255,0.65)"}
+              fontSize="15"
+              fontWeight="700"
+              letterSpacing="1.6"
             >
-              :{pad2(seconds)}
-            </span>
-            {!clockPrefs.use24HourClock && (
-              <span
-                className="text-[10.5px] font-semibold uppercase"
-                style={{
-                  color: isLightMode ? "rgba(17,24,39,0.62)" : "rgba(255,255,255,0.68)",
-                }}
-              >
-                {ampm}
-              </span>
-            )}
-          </div>
-        </div>
-        <div className="mt-2.5 text-[12.5px] font-medium">{dateLine}</div>
+              {ampm}
+            </text>
+          )}
+        </svg>
+      );
+    }
+
+    return (
+      <svg
+        viewBox="0 0 200 200"
+        data-clock-face="analog"
+        className={sizeClassName}
+        aria-label={`Analog clock showing ${clockPrefs.use24HourClock ? parts.timeWithoutPeriod : `${parts.hour12Text} ${ampm}`}`}
+      >
+        {Array.from({ length: 60 }).map((_, idx) => {
+          const angleRad = ((idx * 6 - 90) * Math.PI) / 180;
+          const isHourTick = idx % 5 === 0;
+          const rOuter = getSquircleEdgeRadius(angleRad, 95.5, 36);
+          const rInner = rOuter - (isHourTick ? 19 : 9.5);
+          return (
+            <line
+              key={idx}
+              data-clock-tick={isHourTick ? "hour" : "minute"}
+              x1={100 + Math.cos(angleRad) * rInner}
+              y1={100 + Math.sin(angleRad) * rInner}
+              x2={100 + Math.cos(angleRad) * rOuter}
+              y2={100 + Math.sin(angleRad) * rOuter}
+              stroke={isHourTick ? tickColorMajor : tickColorMinor}
+              strokeWidth={isHourTick ? 3.5 : 2.1}
+              strokeLinecap="round"
+            />
+          );
+        })}
+        {[
+          { label: "12", x: 100, y: 44 },
+          { label: "3", x: 157, y: 101 },
+          { label: "6", x: 100, y: 157 },
+          { label: "9", x: 43, y: 101 },
+        ].map((num) => (
+          <text
+            key={num.label}
+            x={num.x}
+            y={num.y}
+            textAnchor="middle"
+            dominantBaseline="central"
+            fill={tickColorMajor}
+            fontSize="27"
+            fontWeight="600"
+            style={{
+              fontFamily: "'Segoe UI Variable Display', 'Be Vietnam Pro', system-ui, sans-serif",
+            }}
+          >
+            {num.label}
+          </text>
+        ))}
+        <line
+          x1="100"
+          y1="100"
+          x2="100"
+          y2="52"
+          stroke={handMainColor}
+          strokeWidth="8.5"
+          strokeLinecap="round"
+          transform={`rotate(${hourDeg} 100 100)`}
+        />
+        <line
+          x1="100"
+          y1="100"
+          x2="100"
+          y2="27"
+          stroke={handMainColor}
+          strokeWidth="7.5"
+          strokeLinecap="round"
+          transform={`rotate(${minDeg} 100 100)`}
+        />
+        <circle cx="100" cy="100" r="6.5" fill={handMainColor} />
+        <line
+          x1="100"
+          y1="120"
+          x2="100"
+          y2="19"
+          stroke={secondHandColor}
+          strokeWidth="3.5"
+          strokeLinecap="round"
+          transform={`rotate(${secDeg} 100 100)`}
+        />
+        <circle cx="100" cy="100" r="3.8" fill={secondHandColor} />
+      </svg>
+    );
+  };
+
+  if (fullFace) {
+    return (
+      <div className="w-full h-full flex items-center justify-center">
+        {renderDialSvg("w-full h-full")}
+      </div>
+    );
+  }
+
+  return (
+    <div className={`flex items-center ${compact ? "gap-3 py-0" : "gap-3.5 py-0.5"}`}>
+      <div
+        className={`${compact ? "w-[104px] h-[104px]" : "w-[126px] h-[126px]"} rounded-[22px] p-1 shrink-0 flex items-center justify-center`}
+        style={{
+          backgroundColor: isLightMode ? "rgba(255,255,255,0.94)" : "rgba(255,255,255,0.06)",
+          boxShadow: isLightMode
+            ? "inset 0 0 0 1px rgba(0,0,0,0.05), 0 2px 8px rgba(0,0,0,0.06)"
+            : "inset 0 0 0 1px rgba(255,255,255,0.08)",
+        }}
+      >
+        {renderDialSvg("w-full h-full")}
+      </div>
+
+      <div className="min-w-0 flex-1 space-y-0.5">
         <div
-          className="text-[11px] mt-0.5 truncate"
+          className={`${compact ? "text-[18px]" : "text-[22px]"} font-semibold tabular-nums leading-tight`}
+        >
+          {displayTime}{" "}
+          {!clockPrefs.use24HourClock && <span className="text-[12px] font-semibold">{ampm}</span>}
+        </div>
+        <div className={`${compact ? "text-[12.5px]" : "text-[13.5px]"} font-medium truncate`}>
+          {dateLine}
+        </div>
+        <div
+          className="text-[11.5px] truncate"
           style={{
             color: isLightMode ? "rgba(17,24,39,0.58)" : "rgba(255,255,255,0.62)",
           }}
@@ -678,97 +939,383 @@ export const ClockWidgetFace: React.FC<{
           {timeZoneName}
         </div>
       </div>
+    </div>
+  );
+};
+
+export interface CalendarGridCell {
+  day: number;
+  inMonth: boolean;
+  isToday: boolean;
+  key: string;
+}
+
+export function buildCalendarGridCells(now: Date): CalendarGridCell[] {
+  const year = now.getFullYear();
+  const month = now.getMonth();
+  const todayDate = now.getDate();
+  const firstDayOfMonth = new Date(year, month, 1).getDay();
+  const daysInMonth = new Date(year, month + 1, 0).getDate();
+  const daysInPrevMonth = new Date(year, month, 0).getDate();
+  const totalCells = Math.ceil((firstDayOfMonth + daysInMonth) / 7) * 7;
+  const cells: CalendarGridCell[] = [];
+
+  for (let i = 0; i < totalCells; i++) {
+    if (i < firstDayOfMonth) {
+      const prevDay = daysInPrevMonth - (firstDayOfMonth - 1 - i);
+      cells.push({ day: prevDay, inMonth: false, isToday: false, key: `prev-${prevDay}` });
+    } else if (i < firstDayOfMonth + daysInMonth) {
+      const curDay = i - firstDayOfMonth + 1;
+      cells.push({
+        day: curDay,
+        inMonth: true,
+        isToday: curDay === todayDate,
+        key: `cur-${curDay}`,
+      });
+    } else {
+      const nextDay = i - (firstDayOfMonth + daysInMonth) + 1;
+      cells.push({ day: nextDay, inMonth: false, isToday: false, key: `next-${nextDay}` });
+    }
+  }
+  return cells;
+}
+
+export const CALENDAR_STYLE_OPTIONS: Array<{ id: CalendarSmallStyle; label: string }> = [
+  { id: "red-header", label: "Red Header" },
+  { id: "minimal", label: "Minimal" },
+  { id: "month", label: "Month Grid" },
+];
+
+export const CalendarWidgetFace: React.FC<{
+  size: WidgetSize;
+  now: Date;
+  smallStyle?: CalendarSmallStyle;
+  isLightMode: boolean;
+  activeWeather?: CityWeather;
+  isPreview?: boolean;
+  headerMenu?: React.ReactNode;
+  onOpenCalendar?: () => void;
+  compactDesktop?: boolean;
+}> = ({
+  size,
+  now,
+  smallStyle = "red-header",
+  isLightMode,
+  activeWeather,
+  isPreview = false,
+  headerMenu,
+  onOpenCalendar,
+  compactDesktop = false,
+}) => {
+  const monthUpper = now.toLocaleDateString("en-US", { month: "long" }).toUpperCase();
+  const weekdayName = now.toLocaleDateString("en-US", { weekday: "long" });
+  const dayNumber = now.getDate();
+  const yearNumber = now.getFullYear();
+  const todayWeekday = now.getDay();
+  const monthIdx = now.getMonth();
+  const cells = useMemo(
+    () => buildCalendarGridCells(new Date(yearNumber, monthIdx, dayNumber)),
+    [yearNumber, monthIdx, dayNumber],
+  );
+
+  const mutedTextColor = isLightMode ? "rgba(17, 24, 39, 0.56)" : "rgba(255, 255, 255, 0.58)";
+  const weekdayRedColor = isLightMode ? "#e11d48" : "#fb7185";
+  const activeWeekdayBlueColor = isLightMode ? "#2563eb" : "#60a5fa";
+  const todayHigh = activeWeather?.daily[0]?.high ?? activeWeather?.temp ?? 25;
+  const todayLow = activeWeather?.daily[0]?.low ?? Math.max(10, (activeWeather?.temp ?? 25) - 5);
+
+  const surfaceBaseCls = compactDesktop
+    ? "h-full flex rounded-[12px] border-0 bg-white/95 dark:bg-[#1e222b]/90 relative transition-all"
+    : "rounded-[18px] border-0 bg-white/88 dark:bg-[#1e222b]/88 backdrop-blur-2xl shadow-[0_12px_32px_rgba(0,0,0,0.18),0_2px_8px_rgba(0,0,0,0.08)] dark:shadow-[0_14px_36px_rgba(0,0,0,0.45)] h-full flex relative transition-all";
+
+  if (size === "small") {
+    if (smallStyle === "month") {
+      return (
+        <div
+          data-widget-size={size}
+          data-calendar-widget="month"
+          className={`${surfaceBaseCls} flex-col p-3.5`}
+        >
+          <div className="flex items-center justify-between gap-1 mb-1.5">
+            <button
+              type="button"
+              onClick={() => !isPreview && onOpenCalendar?.()}
+              className="flex items-baseline gap-1.5 text-left cursor-pointer border-none bg-transparent p-0 min-w-0"
+            >
+              <span className="text-[12px] font-bold tracking-[0.04em] uppercase truncate">
+                {monthUpper}
+              </span>
+              <span
+                className="text-[12px] font-bold tabular-nums"
+                style={{ color: weekdayRedColor }}
+              >
+                {yearNumber}
+              </span>
+            </button>
+            {headerMenu}
+          </div>
+          <div
+            onClick={() => !isPreview && onOpenCalendar?.()}
+            className="flex-1 min-h-0 flex flex-col justify-center cursor-pointer"
+          >
+            <div className="grid grid-cols-7 gap-0.5 text-center text-[10px] font-bold mb-1">
+              {["S", "M", "T", "W", "T", "F", "S"].map((d, idx) => (
+                <span
+                  key={`${d}-${idx}`}
+                  style={{ color: idx === todayWeekday ? activeWeekdayBlueColor : mutedTextColor }}
+                >
+                  {d}
+                </span>
+              ))}
+            </div>
+            <div className="grid grid-cols-7 gap-y-0.5 gap-x-0.5 text-center text-[11px] font-medium tabular-nums">
+              {cells.map((cell) => (
+                <span
+                  key={cell.key}
+                  className={`h-[19px] w-[19px] mx-auto flex items-center justify-center rounded-[5px] ${
+                    cell.isToday
+                      ? "bg-[#2563eb] dark:bg-[#0a84ff] text-white font-bold shadow-xs"
+                      : cell.inMonth
+                        ? ""
+                        : "opacity-30"
+                  }`}
+                >
+                  {cell.day}
+                </span>
+              ))}
+            </div>
+          </div>
+        </div>
+      );
+    }
+
+    if (smallStyle === "minimal") {
+      return (
+        <div
+          data-widget-size={size}
+          data-calendar-widget="minimal"
+          className={`${surfaceBaseCls} flex-col p-3.5`}
+        >
+          {headerMenu && <div className="absolute top-2.5 right-2.5 z-20">{headerMenu}</div>}
+          <button
+            type="button"
+            onClick={() => !isPreview && onOpenCalendar?.()}
+            className="flex-1 flex flex-col items-center justify-center text-center cursor-pointer border-none bg-transparent p-0"
+          >
+            <span
+              className="text-[13px] font-bold tracking-[0.06em] uppercase"
+              style={{ color: mutedTextColor }}
+            >
+              {monthUpper}
+            </span>
+            <span
+              className="text-[18px] font-semibold leading-tight mt-0.5"
+              style={{ color: weekdayRedColor }}
+            >
+              {weekdayName}
+            </span>
+            <span className="text-[74px] font-normal leading-[0.9] tracking-tight tabular-nums mt-1.5">
+              {dayNumber}
+            </span>
+          </button>
+        </div>
+      );
+    }
+
+    // Default Apple / Fantastical Red-Header Small (2x2)
+    return (
+      <div
+        data-widget-size={size}
+        data-calendar-widget="red-header"
+        className={`${surfaceBaseCls} flex-col`}
+      >
+        <div
+          className={`${compactDesktop ? "rounded-t-[12px] h-[34px] px-3" : "rounded-t-[18px] h-[36px] px-3.5"} flex items-center justify-between gap-2 shrink-0`}
+          style={{
+            background: "linear-gradient(180deg, #E34234 0%, #CD2B1F 100%)",
+          }}
+        >
+          <span
+            className="text-[13.5px] font-bold tracking-[0.06em] uppercase truncate"
+            style={{
+              color: "#ffffff",
+              textShadow: "0 1px 1px rgba(0,0,0,0.16)",
+            }}
+          >
+            {monthUpper}
+          </span>
+          {headerMenu && <div className="text-white shrink-0">{headerMenu}</div>}
+        </div>
+        <button
+          type="button"
+          onClick={() => !isPreview && onOpenCalendar?.()}
+          className="flex-1 min-h-0 flex flex-col items-center justify-center px-2 pt-0.5 pb-1.5 text-center cursor-pointer border-none bg-transparent"
+        >
+          <span
+            className={`${compactDesktop ? "text-[82px]" : "text-[88px]"} font-semibold leading-[0.86] tracking-[-0.04em] tabular-nums`}
+          >
+            {dayNumber}
+          </span>
+          <span
+            className={`${compactDesktop ? "text-[18.5px]" : "text-[20px]"} font-semibold leading-tight mt-1.5 opacity-90`}
+          >
+            {weekdayName}
+          </span>
+        </button>
+      </div>
     );
   }
 
-  const dialSize = compact ? 86 : 114;
-  const accentColor = isLightMode ? "#0078d4" : "#4cc2ff";
-  const handMainColor = isLightMode ? "#111827" : "#f8fafc";
-  const tickMajorColor = isLightMode ? "rgba(17,24,39,0.65)" : "rgba(255,255,255,0.75)";
-  const tickMinorColor = isLightMode ? "rgba(17,24,39,0.24)" : "rgba(255,255,255,0.26)";
-  const dialFill = isLightMode ? "rgba(0,0,0,0.035)" : "rgba(255,255,255,0.06)";
-  const dialStroke = isLightMode ? "rgba(0,0,0,0.12)" : "rgba(255,255,255,0.16)";
-
-  return (
-    <div className={`flex items-center ${compact ? "gap-2.5 py-0" : "gap-3.5 py-0.5"}`}>
-      <svg
-        width={dialSize}
-        height={dialSize}
-        viewBox="0 0 120 120"
-        className="fluent-3d-icon shrink-0"
-        aria-label={`Analog clock showing ${clockPrefs.use24HourClock ? parts.timeWithoutPeriod : `${parts.hour12Text} ${ampm}`}`}
+  if (size === "wide") {
+    return (
+      <div
+        data-widget-size={size}
+        data-calendar-widget="wide"
+        className={`${surfaceBaseCls} flex-row items-stretch gap-3 p-3.5 sm:p-4`}
       >
-        <circle cx="60" cy="60" r="55" fill={dialFill} stroke={dialStroke} strokeWidth="1.75" />
-        {Array.from({ length: 12 }).map((_, idx) => {
-          const a = ((idx * 30 - 90) * Math.PI) / 180;
-          const isMajor = idx % 3 === 0;
-          const rOuter = 49;
-          const rInner = isMajor ? 42 : 45;
-          return (
-            <line
-              key={idx}
-              x1={60 + Math.cos(a) * rInner}
-              y1={60 + Math.sin(a) * rInner}
-              x2={60 + Math.cos(a) * rOuter}
-              y2={60 + Math.sin(a) * rOuter}
-              stroke={isMajor ? tickMajorColor : tickMinorColor}
-              strokeWidth={isMajor ? 2.2 : 1.4}
-              strokeLinecap="round"
-            />
-          );
-        })}
-        <line
-          x1="60"
-          y1="60"
-          x2="60"
-          y2="31"
-          stroke={handMainColor}
-          strokeWidth="3.2"
-          strokeLinecap="round"
-          transform={`rotate(${hourDeg} 60 60)`}
-        />
-        <line
-          x1="60"
-          y1="60"
-          x2="60"
-          y2="20"
-          stroke={handMainColor}
-          strokeWidth="2.2"
-          strokeLinecap="round"
-          transform={`rotate(${minDeg} 60 60)`}
-        />
-        <line
-          x1="60"
-          y1="70"
-          x2="60"
-          y2="16"
-          stroke={accentColor}
-          strokeWidth="1.5"
-          strokeLinecap="round"
-          transform={`rotate(${secDeg} 60 60)`}
-        />
-        <circle cx="60" cy="60" r="3.6" fill={accentColor} />
-        <circle cx="60" cy="60" r="1.4" fill={isLightMode ? "#ffffff" : "#111827"} />
-      </svg>
+        {headerMenu && <div className="absolute top-2.5 right-2.5 z-20">{headerMenu}</div>}
+        <button
+          type="button"
+          onClick={() => !isPreview && onOpenCalendar?.()}
+          className="w-[37%] min-w-[126px] flex flex-col justify-between py-0.5 text-left cursor-pointer border-none bg-transparent p-0"
+        >
+          <div>
+            <div
+              className="text-[12.5px] font-bold uppercase tracking-[0.05em] truncate"
+              style={{ color: mutedTextColor }}
+            >
+              {monthUpper}
+            </div>
+            <div
+              className="text-[16.5px] font-semibold leading-tight mt-0.5 truncate"
+              style={{ color: weekdayRedColor }}
+            >
+              {weekdayName}
+            </div>
+            <div className="text-[54px] font-normal leading-[0.95] tracking-tight tabular-nums mt-1.5">
+              {dayNumber}
+            </div>
+          </div>
 
-      <div className="min-w-0 flex-1 space-y-0.5">
+          {activeWeather && (
+            <div className="flex items-center gap-1.5 pt-1">
+              <FluentWeatherIcon type={activeWeather.condition} className="w-5 h-5" />
+              <span className="text-[13px] font-semibold tabular-nums">{todayHigh}°</span>
+              <span className="text-[12px] tabular-nums" style={{ color: mutedTextColor }}>
+                /{todayLow}°
+              </span>
+            </div>
+          )}
+        </button>
+
         <div
-          className={`${compact ? "text-[17px]" : "text-[19px]"} font-light tabular-nums leading-tight`}
+          onClick={() => !isPreview && onOpenCalendar?.()}
+          className={`flex-1 min-w-0 ${headerMenu ? "pr-6" : ""} flex flex-col justify-center cursor-pointer`}
         >
-          {clockPrefs.use24HourClock ? parts.timeWithoutPeriod : parts.hour12Text}{" "}
-          {!clockPrefs.use24HourClock && <span className="text-[11px] font-semibold">{ampm}</span>}
+          <div className="grid grid-cols-7 gap-0.5 text-center text-[11px] font-bold mb-1">
+            {["S", "M", "T", "W", "T", "F", "S"].map((d, idx) => (
+              <span
+                key={`${d}-${idx}`}
+                style={{ color: idx === todayWeekday ? activeWeekdayBlueColor : mutedTextColor }}
+              >
+                {d}
+              </span>
+            ))}
+          </div>
+          <div className="grid grid-cols-7 gap-y-0.5 gap-x-0.5 text-center text-[12px] font-medium tabular-nums">
+            {cells.map((cell) => (
+              <span
+                key={cell.key}
+                className={`h-[22px] w-[22px] mx-auto flex items-center justify-center rounded-[6px] ${
+                  cell.isToday
+                    ? "bg-[#2563eb] dark:bg-[#0a84ff] text-white font-bold shadow-xs"
+                    : cell.inMonth
+                      ? ""
+                      : "opacity-30"
+                }`}
+              >
+                {cell.day}
+              </span>
+            ))}
+          </div>
         </div>
-        <div className={`${compact ? "text-[11.5px]" : "text-[12px]"} font-medium truncate`}>
-          {dateLine}
+      </div>
+    );
+  }
+
+  // Large (4x4)
+  return (
+    <div
+      data-widget-size={size}
+      data-calendar-widget="large"
+      className={`${surfaceBaseCls} flex-col p-4 justify-between`}
+    >
+      <div className="flex items-center justify-between gap-2">
+        <div className="flex items-baseline gap-2 min-w-0">
+          <span className="text-[18px] font-bold tracking-[0.04em] uppercase truncate">
+            {monthUpper}
+          </span>
+          <span className="text-[18px] font-bold tabular-nums" style={{ color: weekdayRedColor }}>
+            {yearNumber}
+          </span>
         </div>
-        <div
-          className="text-[10.5px] truncate"
-          style={{
-            color: isLightMode ? "rgba(17,24,39,0.58)" : "rgba(255,255,255,0.62)",
-          }}
-        >
-          {timeZoneName}
+        <div className="flex items-center gap-2 shrink-0">
+          {activeWeather && (
+            <div className="flex items-center gap-1.5 text-[12.5px] font-semibold tabular-nums">
+              <FluentWeatherIcon type={activeWeather.condition} className="w-5 h-5" />
+              <span>{activeWeather.temp}°C</span>
+            </div>
+          )}
+          {headerMenu}
         </div>
+      </div>
+
+      <div
+        onClick={() => !isPreview && onOpenCalendar?.()}
+        className="flex-1 flex flex-col justify-center py-2 cursor-pointer"
+      >
+        <div className="grid grid-cols-7 gap-1 text-center text-[12px] font-bold mb-2">
+          {["S", "M", "T", "W", "T", "F", "S"].map((d, idx) => (
+            <span
+              key={`${d}-${idx}`}
+              style={{ color: idx === todayWeekday ? activeWeekdayBlueColor : mutedTextColor }}
+            >
+              {d}
+            </span>
+          ))}
+        </div>
+        <div className="grid grid-cols-7 gap-y-1.5 gap-x-1 text-center text-[13.5px] font-medium tabular-nums">
+          {cells.map((cell) => (
+            <span
+              key={cell.key}
+              className={`h-8 w-8 mx-auto flex items-center justify-center rounded-[8px] ${
+                cell.isToday
+                  ? "bg-[#2563eb] dark:bg-[#0a84ff] text-white font-bold shadow-xs"
+                  : cell.inMonth
+                    ? ""
+                    : "opacity-30"
+              }`}
+            >
+              {cell.day}
+            </span>
+          ))}
+        </div>
+      </div>
+
+      <div className="pt-2.5 border-t border-black/[0.06] dark:border-white/[0.08] flex items-center justify-between gap-2">
+        <span className="text-[12.5px] font-medium" style={{ color: mutedTextColor }}>
+          {weekdayName}, {now.toLocaleDateString("en-US", { month: "short" })} {dayNumber}
+        </span>
+        {!isPreview && onOpenCalendar && (
+          <button
+            type="button"
+            onClick={onOpenCalendar}
+            className="text-[13px] font-medium hover:underline cursor-pointer border-none bg-transparent"
+            style={{ color: isLightMode ? "#0067c0" : "#4cc2ff" }}
+          >
+            Open Calendar
+          </button>
+        )}
       </div>
     </div>
   );
@@ -830,7 +1377,6 @@ interface InternalWidgetRendererProps {
   setFocusRunning: React.Dispatch<React.SetStateAction<boolean>>;
   onLaunchRoute: (route: string, state?: any) => void;
   onClose: () => void;
-  renderMenu: (id: WidgetId) => React.ReactNode;
 }
 
 const TIPS_LIST = [
@@ -917,14 +1463,13 @@ const renderWidgetCardSurface = ({
   setFocusRunning,
   onLaunchRoute,
   onClose,
-  renderMenu,
 }: InternalWidgetRendererProps): React.ReactNode => {
   const isSmall = size === "small";
   const isLarge = size === "large";
 
-  // Translucent macOS-inspired floating widget card surface
+  // Translucent macOS-inspired floating widget card surface (no outer outline)
   const cardSurfaceClass =
-    "rounded-[18px] border border-white/55 dark:border-white/[0.14] bg-white/80 dark:bg-[#1e222b]/80 backdrop-blur-2xl shadow-[0_12px_32px_rgba(0,0,0,0.18),0_2px_8px_rgba(0,0,0,0.08)] dark:shadow-[0_14px_36px_rgba(0,0,0,0.45)] transition-all";
+    "rounded-[18px] border-0 bg-white/80 dark:bg-[#1e222b]/80 backdrop-blur-2xl shadow-[0_12px_32px_rgba(0,0,0,0.18),0_2px_8px_rgba(0,0,0,0.08)] dark:shadow-[0_14px_36px_rgba(0,0,0,0.45)] transition-all";
 
   const linkTextStyle: React.CSSProperties = {
     color: isLightMode ? "#0067c0" : "#4cc2ff",
@@ -948,7 +1493,7 @@ const renderWidgetCardSurface = ({
               <button
                 type="button"
                 onClick={() => !isPreview && setIsCityPickerOpen((v) => !v)}
-                className="flex items-center gap-1.5 text-[13px] font-medium hover:bg-black/[0.05] dark:hover:bg-white/[0.08] px-2 py-1 -ml-2 rounded-[6px] transition-colors cursor-pointer border-none bg-transparent min-w-0"
+                className="flex items-center gap-1.5 text-[14px] font-medium hover:bg-black/[0.05] dark:hover:bg-white/[0.08] px-2 py-1 -ml-2 rounded-[6px] transition-colors cursor-pointer border-none bg-transparent min-w-0"
               >
                 <span className="w-4 h-4 rounded-full bg-amber-400/20 flex items-center justify-center shrink-0">
                   <MapPin className="w-3 h-3" style={{ color: "#f59e0b" }} />
@@ -956,7 +1501,6 @@ const renderWidgetCardSurface = ({
                 <span className="truncate">{activeWeather.city}</span>
                 {!isPreview && <ChevronDown className="w-3.5 h-3.5 opacity-60 shrink-0" />}
               </button>
-              {renderMenu("weather")}
 
               <AnimatePresence>
                 {isCityPickerOpen && !isPreview && (
@@ -974,7 +1518,7 @@ const renderWidgetCardSurface = ({
                           updatePrefs((p) => ({ ...p, selectedCityId: c.id }));
                           setIsCityPickerOpen(false);
                         }}
-                        className="w-full h-8 px-2.5 rounded-[5px] flex items-center justify-between text-[12px] hover:bg-black/[0.06] dark:hover:bg-white/[0.08] cursor-pointer border-none bg-transparent"
+                        className="w-full h-8 px-2.5 rounded-[5px] flex items-center justify-between text-[13px] hover:bg-black/[0.06] dark:hover:bg-white/[0.08] cursor-pointer border-none bg-transparent"
                       >
                         <span>{c.city}</span>
                         <span className="tabular-nums font-medium">{c.temp}°C</span>
@@ -991,12 +1535,12 @@ const renderWidgetCardSurface = ({
                   <FluentWeatherIcon type={activeWeather.condition} className="w-10 h-10" />
                   <div className="min-w-0">
                     <div className="flex items-start leading-none">
-                      <span className="text-[28px] font-light tabular-nums tracking-tight">
+                      <span className="text-[30px] font-light tabular-nums tracking-tight">
                         {activeWeather.temp}
                       </span>
-                      <span className="text-[12px] font-medium mt-0.5 ml-0.5">°C</span>
+                      <span className="text-[13px] font-medium mt-0.5 ml-0.5">°C</span>
                     </div>
-                    <div className="text-[11.5px] font-medium mt-0.5 truncate">
+                    <div className="text-[12.5px] font-medium mt-0.5 truncate">
                       {activeWeather.conditionLabel}
                     </div>
                   </div>
@@ -1004,11 +1548,11 @@ const renderWidgetCardSurface = ({
                 <div className="grid grid-cols-3 gap-1 pt-2 border-t border-black/[0.06] dark:border-white/[0.08] text-center">
                   {activeWeather.daily.slice(0, 3).map((d) => (
                     <div key={d.day} className="flex flex-col items-center gap-0.5">
-                      <span className="text-[10.5px]" style={mutedTextStyle}>
+                      <span className="text-[11.5px]" style={mutedTextStyle}>
                         {d.day}
                       </span>
                       <FluentWeatherIcon type={d.icon} className="w-4 h-4" />
-                      <span className="text-[10.5px] font-semibold tabular-nums">{d.high}°</span>
+                      <span className="text-[11.5px] font-semibold tabular-nums">{d.high}°</span>
                     </div>
                   ))}
                 </div>
@@ -1024,14 +1568,14 @@ const renderWidgetCardSurface = ({
                     <div className="min-w-0">
                       <div className="flex items-start leading-none">
                         <span
-                          className={`${isLarge ? "text-[40px]" : "text-[34px]"} font-light tabular-nums tracking-tight`}
+                          className={`${isLarge ? "text-[42px]" : "text-[36px]"} font-light tabular-nums tracking-tight`}
                         >
                           {activeWeather.temp}
                         </span>
-                        <span className="text-[13px] font-medium mt-1 ml-0.5">°C</span>
+                        <span className="text-[14px] font-medium mt-1 ml-0.5">°C</span>
                       </div>
                       <p
-                        className="text-[11.5px] leading-snug mt-1 line-clamp-2"
+                        className="text-[12.5px] leading-snug mt-1 line-clamp-2"
                         style={mutedTextStyle}
                       >
                         {activeWeather.summary}
@@ -1042,11 +1586,11 @@ const renderWidgetCardSurface = ({
                   <div className="flex-1 grid grid-cols-5 gap-1 text-center py-1.5 sm:border-l sm:border-black/[0.06] sm:dark:border-white/[0.08] sm:pl-3">
                     {activeWeather.daily.map((d) => (
                       <div key={d.day} className="flex flex-col items-center gap-1">
-                        <span className="text-[11px] font-medium">{d.day}</span>
+                        <span className="text-[12px] font-medium">{d.day}</span>
                         <FluentWeatherIcon type={d.icon} className="w-6 h-6" />
                         <div className="flex flex-col leading-tight tabular-nums">
-                          <span className="text-[11.5px] font-semibold">{d.high}°</span>
-                          <span className="text-[10.5px]" style={mutedTextStyle}>
+                          <span className="text-[12.5px] font-semibold">{d.high}°</span>
+                          <span className="text-[11.5px]" style={mutedTextStyle}>
                             {d.low}°
                           </span>
                         </div>
@@ -1060,12 +1604,12 @@ const renderWidgetCardSurface = ({
                     <div className="grid grid-cols-5 gap-1 text-center">
                       {activeWeather.hourly.map((h) => (
                         <div key={h.time} className="flex flex-col items-center gap-1">
-                          <span className="text-[10.5px]" style={mutedTextStyle}>
+                          <span className="text-[11.5px]" style={mutedTextStyle}>
                             {h.time}
                           </span>
-                          <span className="text-[12px] font-semibold tabular-nums">{h.temp}°</span>
+                          <span className="text-[13px] font-semibold tabular-nums">{h.temp}°</span>
                           <span
-                            className="inline-flex items-center gap-0.5 text-[10.5px] tabular-nums"
+                            className="inline-flex items-center gap-0.5 text-[11.5px] tabular-nums"
                             style={mutedTextStyle}
                           >
                             <Droplets
@@ -1077,7 +1621,7 @@ const renderWidgetCardSurface = ({
                         </div>
                       ))}
                     </div>
-                    <div className="pt-2 border-t border-black/[0.06] dark:border-white/[0.08] flex flex-wrap items-center justify-between gap-3 text-[11.5px]">
+                    <div className="pt-2 border-t border-black/[0.06] dark:border-white/[0.08] flex flex-wrap items-center justify-between gap-3 text-[12.5px]">
                       <span className="flex items-center gap-1.5 tabular-nums">
                         <Wind className="w-3.5 h-3.5" style={mutedTextStyle} />
                         {activeWeather.wind}
@@ -1102,13 +1646,13 @@ const renderWidgetCardSurface = ({
               <button
                 type="button"
                 onClick={() => !isPreview && setShowFullForecast((v) => !v)}
-                className="text-[12px] font-medium hover:underline cursor-pointer border-none bg-transparent"
+                className="text-[13px] font-medium hover:underline cursor-pointer border-none bg-transparent"
                 style={linkTextStyle}
               >
                 {showFullForecast ? "Hide hourly forecast" : "Hourly forecast"}
               </button>
             ) : (
-              <span className="text-[11px] tabular-nums" style={mutedTextStyle}>
+              <span className="text-[12px] tabular-nums" style={mutedTextStyle}>
                 {isSmall ? `Humidity ${activeWeather.humidity}%` : "5-day & hourly outlook"}
               </span>
             )}
@@ -1119,7 +1663,7 @@ const renderWidgetCardSurface = ({
                   onLaunchRoute("/weather");
                   onClose();
                 }}
-                className="text-[12px] font-medium hover:underline cursor-pointer border-none bg-transparent"
+                className="text-[13px] font-medium hover:underline cursor-pointer border-none bg-transparent"
                 style={linkTextStyle}
               >
                 Open Weather
@@ -1158,7 +1702,7 @@ const renderWidgetCardSurface = ({
           >
             <div className="flex items-center gap-2">
               <Fluent3DGalleryIcon className="w-4.5 h-4.5" />
-              <span className="text-[12.5px] font-medium" style={{ color: "#ffffff" }}>
+              <span className="text-[14px] font-medium" style={{ color: "#ffffff" }}>
                 Photos
               </span>
             </div>
@@ -1167,13 +1711,12 @@ const renderWidgetCardSurface = ({
                 <button
                   type="button"
                   onClick={() => setPhotoIdx((i) => (i + 1) % galleryPhotos.length)}
-                  className="h-6 px-2 rounded-[5px] bg-white/15 hover:bg-white/25 text-[11px] cursor-pointer border-none"
+                  className="h-6 px-2.5 rounded-[5px] bg-white/15 hover:bg-white/25 text-[12px] cursor-pointer border-none"
                   style={{ color: "#ffffff" }}
                 >
                   Next
                 </button>
               )}
-              {renderMenu("photos")}
             </div>
           </div>
           <button
@@ -1186,12 +1729,15 @@ const renderWidgetCardSurface = ({
             className={`relative z-10 ${isLarge ? "p-5" : "p-3.5"} text-left cursor-pointer border-none bg-transparent w-full`}
           >
             <p
-              className={`${isLarge ? "text-[15px]" : "text-[12.5px]"} font-medium leading-snug line-clamp-2`}
+              className={`${isLarge ? "text-[16px]" : "text-[13.5px]"} font-medium leading-snug line-clamp-2`}
               style={{ color: "#ffffff" }}
             >
               {currentPhoto ? currentPhoto.title : "Browse your saved photos and memories."}
             </p>
-            <span className="inline-block mt-1 text-[11px] underline" style={{ color: "#93c5fd" }}>
+            <span
+              className="inline-block mt-1 text-[12.5px] underline"
+              style={{ color: "#93c5fd" }}
+            >
               Open Photos
             </span>
           </button>
@@ -1231,15 +1777,14 @@ const renderWidgetCardSurface = ({
                     strokeLinejoin="round"
                   />
                 </svg>
-                <span className="text-[13px] font-medium">Markets</span>
+                <span className="text-[14px] font-medium">Markets</span>
               </div>
-              {renderMenu("markets")}
             </div>
 
             {isSmall ? (
               <div className="space-y-2">
                 {topQuotes.map((m) => (
-                  <div key={m.name} className="flex items-center justify-between text-[11.5px]">
+                  <div key={m.name} className="flex items-center justify-between text-[12.5px]">
                     <span className="font-semibold truncate">{m.name}</span>
                     <div className="flex items-center gap-2 tabular-nums">
                       <span>{m.price}</span>
@@ -1266,9 +1811,9 @@ const renderWidgetCardSurface = ({
                 <div className="grid grid-cols-3 gap-2">
                   {topQuotes.map((m) => (
                     <div key={m.name} className="space-y-0.5">
-                      <div className="text-[12px] font-semibold truncate">{m.name}</div>
+                      <div className="text-[13px] font-semibold truncate">{m.name}</div>
                       <div
-                        className="text-[12px] font-semibold tabular-nums"
+                        className="text-[13px] font-semibold tabular-nums"
                         style={{
                           color: m.up
                             ? isLightMode
@@ -1281,13 +1826,13 @@ const renderWidgetCardSurface = ({
                       >
                         {m.change}
                       </div>
-                      <div className="text-[12px] font-medium tabular-nums">{m.price}</div>
+                      <div className="text-[13px] font-medium tabular-nums">{m.price}</div>
                     </div>
                   ))}
                 </div>
 
                 {showExtended && (
-                  <div className="mt-3 pt-2.5 border-t border-black/[0.06] dark:border-white/[0.08] space-y-2 text-[12px]">
+                  <div className="mt-3 pt-2.5 border-t border-black/[0.06] dark:border-white/[0.08] space-y-2 text-[13px]">
                     {[
                       { name: "VN-INDEX", change: "+0.84%", price: "1,284.50" },
                       { name: "GOLD", change: "+0.42%", price: "2,695.10" },
@@ -1316,13 +1861,13 @@ const renderWidgetCardSurface = ({
             <button
               type="button"
               onClick={() => !isPreview && setShowExpandedMarkets((v) => !v)}
-              className="mt-2 text-[12px] font-medium hover:underline cursor-pointer border-none bg-transparent text-left"
+              className="mt-2 text-[13px] font-medium hover:underline cursor-pointer border-none bg-transparent text-left"
               style={linkTextStyle}
             >
               {showExpandedMarkets ? "Show less" : "See more in Markets"}
             </button>
           ) : (
-            <span className="text-[11px]" style={mutedTextStyle}>
+            <span className="text-[12px]" style={mutedTextStyle}>
               Global indices snapshot
             </span>
           )}
@@ -1348,15 +1893,14 @@ const renderWidgetCardSurface = ({
                   />
                   <rect x="7.8" y="14.5" width="4.4" height="2.5" rx="1" fill="#94A3B8" />
                 </svg>
-                <span className="text-[13px] font-medium">Tips</span>
+                <span className="text-[14px] font-medium">Tips</span>
               </div>
-              {renderMenu("tips")}
             </div>
 
             <div className="min-w-0">
-              <h4 className="text-[13px] font-semibold leading-snug">{currentTip.title}</h4>
+              <h4 className="text-[14px] font-semibold leading-snug">{currentTip.title}</h4>
               <p
-                className={`text-[12px] mt-1 leading-relaxed ${isSmall ? "line-clamp-3" : ""}`}
+                className={`text-[13px] mt-1 leading-relaxed ${isSmall ? "line-clamp-3" : ""}`}
                 style={mutedTextStyle}
               >
                 {currentTip.body}
@@ -1374,8 +1918,8 @@ const renderWidgetCardSurface = ({
                         : "border-black/[0.06] dark:border-white/[0.08] bg-black/[0.02] dark:bg-white/[0.03]"
                     }`}
                   >
-                    <div className="text-[12px] font-semibold">{tip.title}</div>
-                    <div className="text-[11px] mt-0.5 line-clamp-2" style={mutedTextStyle}>
+                    <div className="text-[13px] font-semibold">{tip.title}</div>
+                    <div className="text-[12px] mt-0.5 line-clamp-2" style={mutedTextStyle}>
                       {tip.body}
                     </div>
                   </div>
@@ -1387,7 +1931,7 @@ const renderWidgetCardSurface = ({
           <button
             type="button"
             onClick={() => !isPreview && setTipIndex((i) => (i + 1) % TIPS_LIST.length)}
-            className="mt-2 text-[12px] font-medium hover:underline cursor-pointer border-none bg-transparent text-left shrink-0"
+            className="mt-2 text-[13px] font-medium hover:underline cursor-pointer border-none bg-transparent text-left shrink-0"
             style={linkTextStyle}
           >
             Next tip
@@ -1504,9 +2048,8 @@ const renderWidgetCardSurface = ({
                   <rect x="3" y="4" width="6" height="12" rx="1.5" fill="#3B82F6" />
                   <rect x="11" y="4" width="6" height="12" rx="1.5" fill="#EC4899" />
                 </svg>
-                <span className="text-[13px] font-medium">Casual Games</span>
+                <span className="text-[14px] font-medium">Casual Games</span>
               </div>
-              {renderMenu("games")}
             </div>
 
             <div
@@ -1529,7 +2072,7 @@ const renderWidgetCardSurface = ({
                 >
                   {t.icon}
                   <span
-                    className="text-[9.5px] font-medium truncate w-full text-center"
+                    className="text-[10.5px] font-medium truncate w-full text-center"
                     style={{ color: "#ffffff" }}
                   >
                     {t.label}
@@ -1562,7 +2105,7 @@ const renderWidgetCardSurface = ({
                   onLaunchRoute("/craftmine");
                   onClose();
                 }}
-                className="text-[12px] font-medium hover:underline cursor-pointer border-none bg-transparent"
+                className="text-[13px] font-medium hover:underline cursor-pointer border-none bg-transparent"
                 style={linkTextStyle}
               >
                 Explore games
@@ -1586,14 +2129,13 @@ const renderWidgetCardSurface = ({
                 <rect x="5" y="2" width="10" height="16" rx="2" fill="#0284C7" />
                 <rect x="6.5" y="4" width="7" height="10.5" rx="1" fill="#BAE6FD" />
               </svg>
-              <span className="text-[13px] font-medium">Phone Link</span>
+              <span className="text-[14px] font-medium">Phone Link</span>
             </div>
-            {renderMenu("phone-link")}
           </div>
           <div>
-            <h4 className="text-[13px] font-semibold">Mobile device sync</h4>
+            <h4 className="text-[14px] font-semibold">Mobile device sync</h4>
             <p
-              className={`mt-1 text-[12px] leading-relaxed ${isSmall ? "line-clamp-3" : ""}`}
+              className={`mt-1 text-[13px] leading-relaxed ${isSmall ? "line-clamp-3" : ""}`}
               style={mutedTextStyle}
             >
               Make calls, reply to messages, and view phone notifications right on your desktop.
@@ -1606,13 +2148,13 @@ const renderWidgetCardSurface = ({
                 onLaunchRoute("/project-odion");
                 onClose();
               }}
-              className="mt-2 text-[12px] font-medium hover:underline cursor-pointer border-none bg-transparent text-left"
+              className="mt-2 text-[13px] font-medium hover:underline cursor-pointer border-none bg-transparent text-left"
               style={linkTextStyle}
             >
               Manage device link
             </button>
           ) : (
-            <span className="text-[11px]" style={mutedTextStyle}>
+            <span className="text-[12px]" style={mutedTextStyle}>
               Connected via Sodium Account
             </span>
           )}
@@ -1635,9 +2177,8 @@ const renderWidgetCardSurface = ({
                     style={{ color: "#fff", fill: "#fff" }}
                   />
                 </div>
-                <span className="text-[13px] font-medium">Daily Wonder</span>
+                <span className="text-[14px] font-medium">Daily Wonder</span>
               </div>
-              {renderMenu("daily-wonder")}
             </div>
 
             <button
@@ -1658,10 +2199,10 @@ const renderWidgetCardSurface = ({
                 } rounded-[10px] object-cover shrink-0 border border-black/10 dark:border-white/10`}
               />
               <div className="min-w-0 flex-1">
-                <div className="text-[11px] font-medium" style={mutedTextStyle}>
+                <div className="text-[12px] font-medium" style={mutedTextStyle}>
                   Sodium Live TV
                 </div>
-                <div className="text-[12.5px] font-semibold leading-snug line-clamp-2 group-hover:underline">
+                <div className="text-[13.5px] font-semibold leading-snug line-clamp-2 group-hover:underline">
                   Vietnam&apos;s scenic broadcasts and live cultural programming
                 </div>
               </div>
@@ -1675,7 +2216,7 @@ const renderWidgetCardSurface = ({
                 onLaunchRoute("/live-tv");
                 onClose();
               }}
-              className="mt-2 text-[12px] font-medium hover:underline cursor-pointer border-none bg-transparent text-left"
+              className="mt-2 text-[13px] font-medium hover:underline cursor-pointer border-none bg-transparent text-left"
               style={linkTextStyle}
             >
               Watch live streams
@@ -1700,12 +2241,11 @@ const renderWidgetCardSurface = ({
                 >
                   ?
                 </div>
-                <span className="text-[13px] font-medium">Daily Discovery</span>
+                <span className="text-[14px] font-medium">Daily Discovery</span>
               </div>
-              {renderMenu("daily-discovery")}
             </div>
 
-            <p className="text-[12.5px] font-semibold leading-snug line-clamp-3">
+            <p className="text-[13.5px] font-semibold leading-snug line-clamp-3">
               Which Vietnamese national channel broadcasts Thời sự 19h daily?
             </p>
 
@@ -1719,7 +2259,7 @@ const renderWidgetCardSurface = ({
                       key={opt}
                       type="button"
                       onClick={() => !isPreview && setQuizChoice(idx)}
-                      className={`h-7 rounded-[6px] text-[11.5px] font-medium border cursor-pointer transition-colors ${
+                      className={`h-7 rounded-[6px] text-[12.5px] font-medium border cursor-pointer transition-colors ${
                         picked
                           ? isCorrect
                             ? "bg-emerald-500/20 border-emerald-500"
@@ -1739,7 +2279,7 @@ const renderWidgetCardSurface = ({
             <button
               type="button"
               onClick={() => !isPreview && setQuizExpanded((v) => !v)}
-              className="mt-2 text-[12px] font-medium hover:underline cursor-pointer border-none bg-transparent text-left"
+              className="mt-2 text-[13px] font-medium hover:underline cursor-pointer border-none bg-transparent text-left"
               style={linkTextStyle}
             >
               {quizExpanded ? "Hide quiz" : "Take the quiz"}
@@ -1759,9 +2299,8 @@ const renderWidgetCardSurface = ({
           <div className="flex items-center justify-between mb-1">
             <div className="flex items-center gap-2">
               <Calendar className="w-4 h-4 fluent-3d-icon" style={{ color: "#0078d4" }} />
-              <span className="text-[13px] font-medium">Countdown</span>
+              <span className="text-[14px] font-medium">Countdown</span>
             </div>
-            {renderMenu("countdown")}
           </div>
 
           <div
@@ -1784,7 +2323,7 @@ const renderWidgetCardSurface = ({
                       isSmall ? (countdownEventIdx + 1) % COUNTDOWN_MILESTONES.length : idx,
                     )
                   }
-                  className={`px-2 py-0.5 rounded-[6px] text-[10.5px] border transition-colors cursor-pointer flex items-center gap-1 ${
+                  className={`px-2 py-0.5 rounded-[6px] text-[11.5px] border transition-colors cursor-pointer flex items-center gap-1 ${
                     isSmall || countdownEventIdx === idx
                       ? "bg-black/[0.08] dark:bg-white/[0.14] border-black/20 dark:border-white/25 font-semibold"
                       : "bg-black/[0.03] dark:bg-white/[0.05] border-black/[0.06] dark:border-white/[0.08]"
@@ -1807,12 +2346,11 @@ const renderWidgetCardSurface = ({
           className={`${cardSurfaceClass} h-full ${isSmall ? "p-3.5" : "p-4"} flex flex-col justify-between`}
         >
           <div className="flex items-center justify-between mb-1">
-            <span className="text-[13px] font-medium">Timer</span>
-            {renderMenu("timer")}
+            <span className="text-[14px] font-medium">Timer</span>
           </div>
           <div className="text-center py-1">
             <div
-              className={`${isLarge ? "text-[46px]" : "text-[34px]"} font-light tabular-nums tracking-tight`}
+              className={`${isLarge ? "text-[46px]" : "text-[36px]"} font-light tabular-nums tracking-tight`}
             >
               {formatTimer(timerSeconds)}
             </div>
@@ -1820,7 +2358,7 @@ const renderWidgetCardSurface = ({
               <button
                 type="button"
                 onClick={() => !isPreview && setTimerRunning((r) => !r)}
-                className="fluent-btn-primary h-7 px-3 rounded-[6px] bg-[#0078d4] text-[12px] font-medium flex items-center gap-1 cursor-pointer border-none"
+                className="fluent-btn-primary h-7 px-3 rounded-[6px] bg-[#0078d4] text-[13px] font-medium flex items-center gap-1 cursor-pointer border-none"
                 style={{ color: "#ffffff" }}
               >
                 {timerRunning ? <Pause className="w-3 h-3" /> : <Play className="w-3 h-3" />}
@@ -1833,7 +2371,7 @@ const renderWidgetCardSurface = ({
                   setTimerRunning(false);
                   setTimerSeconds(300);
                 }}
-                className="h-7 px-2.5 rounded-[6px] bg-black/[0.06] dark:bg-white/[0.08] text-[12px] flex items-center gap-1 cursor-pointer border-none"
+                className="h-7 px-2.5 rounded-[6px] bg-black/[0.06] dark:bg-white/[0.08] text-[13px] flex items-center gap-1 cursor-pointer border-none"
               >
                 <RotateCcw className="w-3 h-3" />
                 <span>5m</span>
@@ -1851,21 +2389,20 @@ const renderWidgetCardSurface = ({
           className={`${cardSurfaceClass} h-full ${isSmall ? "p-3.5" : "p-4"} flex flex-col justify-between`}
         >
           <div className="flex items-center justify-between mb-1">
-            <span className="text-[13px] font-medium">Focus session</span>
-            {renderMenu("focus-session")}
+            <span className="text-[14px] font-medium">Focus session</span>
           </div>
           <div className="text-center py-1">
-            <div className={`${isLarge ? "text-[44px]" : "text-[32px]"} font-light tabular-nums`}>
+            <div className={`${isLarge ? "text-[44px]" : "text-[34px]"} font-light tabular-nums`}>
               {formatTimer(focusSeconds)}
             </div>
-            <div className="text-[11.5px] mt-0.5" style={mutedTextStyle}>
+            <div className="text-[12.5px] mt-0.5" style={mutedTextStyle}>
               Deep work · 25 min block
             </div>
             <div className="mt-2.5 flex items-center justify-center gap-2">
               <button
                 type="button"
                 onClick={() => !isPreview && setFocusRunning((r) => !r)}
-                className="fluent-btn-primary h-7 px-3 rounded-[6px] bg-[#0078d4] text-[12px] font-medium cursor-pointer border-none"
+                className="fluent-btn-primary h-7 px-3 rounded-[6px] bg-[#0078d4] text-[13px] font-medium cursor-pointer border-none"
                 style={{ color: "#ffffff" }}
               >
                 {focusRunning ? "Pause focus" : "Start focus"}
@@ -1877,7 +2414,7 @@ const renderWidgetCardSurface = ({
                   setFocusRunning(false);
                   setFocusSeconds(1500);
                 }}
-                className="h-7 px-2.5 rounded-[6px] bg-black/[0.06] dark:bg-white/[0.08] text-[12px] cursor-pointer border-none"
+                className="h-7 px-2.5 rounded-[6px] bg-black/[0.06] dark:bg-white/[0.08] text-[13px] cursor-pointer border-none"
               >
                 Reset
               </button>
@@ -1894,10 +2431,9 @@ const renderWidgetCardSurface = ({
           className={`${cardSurfaceClass} h-full ${isSmall ? "p-3.5" : "p-4"} flex flex-col justify-between`}
         >
           <div className="flex items-center justify-between mb-2">
-            <span className="text-[13px] font-medium">Watchlist</span>
-            {renderMenu("watchlist")}
+            <span className="text-[14px] font-medium">Watchlist</span>
           </div>
-          <div className="space-y-2 text-[12px] tabular-nums">
+          <div className="space-y-2 text-[13px] tabular-nums">
             {[
               { symbol: "MSFT", price: "428.15", pct: "+1.24%" },
               { symbol: "NVDA", price: "142.80", pct: "+2.38%" },
@@ -1929,17 +2465,16 @@ const renderWidgetCardSurface = ({
           className={`${cardSurfaceClass} h-full ${isSmall ? "p-3.5" : "p-4"} flex flex-col justify-between`}
         >
           <div className="flex items-center justify-between mb-1.5">
-            <span className="text-[13px] font-medium">Sports</span>
-            {renderMenu("sports")}
+            <span className="text-[14px] font-medium">Sports</span>
           </div>
-          <div className="space-y-2 text-[12px]">
+          <div className="space-y-2 text-[13px]">
             {SPORTS_FEED.map((ev) => (
               <div
                 key={ev.title}
                 className="py-1 border-b last:border-b-0 border-black/[0.06] dark:border-white/[0.08]"
               >
                 <div
-                  className="text-[10.5px] font-semibold"
+                  className="text-[11.5px] font-semibold"
                   style={{ color: ev.badge.startsWith("Live") ? "#e11d48" : undefined }}
                 >
                   {ev.badge}
@@ -1959,12 +2494,11 @@ const renderWidgetCardSurface = ({
           className={`${cardSurfaceClass} h-full ${isSmall ? "p-3.5" : "p-4"} flex flex-col justify-between`}
         >
           <div className="flex items-center justify-between mb-1.5">
-            <span className="text-[13px] font-medium">Events Near You</span>
-            {renderMenu("events")}
+            <span className="text-[14px] font-medium">Events Near You</span>
           </div>
-          <div className="space-y-1.5 text-[12px]">
+          <div className="space-y-1.5 text-[13px]">
             <div className="font-semibold">ASIAD 2026 Broadcast Special</div>
-            <p className="text-[11.5px] line-clamp-3" style={mutedTextStyle}>
+            <p className="text-[12.5px] line-clamp-3" style={mutedTextStyle}>
               Live coverage across VTV & HTV sports channels.
             </p>
             {!isPreview && (
@@ -1974,7 +2508,7 @@ const renderWidgetCardSurface = ({
                   onLaunchRoute("/live-tv");
                   onClose();
                 }}
-                className="text-[12px] font-medium hover:underline cursor-pointer border-none bg-transparent"
+                className="text-[13px] font-medium hover:underline cursor-pointer border-none bg-transparent"
                 style={linkTextStyle}
               >
                 Watch live coverage
@@ -1992,104 +2526,162 @@ const renderWidgetCardSurface = ({
           className={`${cardSurfaceClass} h-full ${isSmall ? "p-3.5" : "p-4"} flex flex-col justify-between`}
         >
           <div className="flex items-center justify-between mb-1.5">
-            <span className="text-[13px] font-medium">Today&apos;s Moment</span>
-            {renderMenu("todays-moment")}
+            <span className="text-[14px] font-medium">Today&apos;s Moment</span>
           </div>
-          <p className={`${isLarge ? "text-[16px]" : "text-[12.5px]"} leading-relaxed italic`}>
+          <p className={`${isLarge ? "text-[17px]" : "text-[13.5px]"} leading-relaxed italic`}>
             &ldquo;Simplicity is about subtracting the obvious and adding the meaningful.&rdquo;
           </p>
-          <span className="text-[11px] mt-1.5" style={mutedTextStyle}>
+          <span className="text-[12px] mt-1.5" style={mutedTextStyle}>
             Build 27001 · Sodium Design Note
           </span>
         </div>
       );
 
+    case "calendar":
+      return (
+        <CalendarWidgetFace
+          key="calendar"
+          size={size}
+          now={clockNow}
+          smallStyle={prefs.calendarSmallStyle || "red-header"}
+          isLightMode={isLightMode}
+          activeWeather={activeWeather}
+          isPreview={isPreview}
+          onOpenCalendar={() => {
+            onLaunchRoute("/clock", { appSection: "calendar" });
+            onClose();
+          }}
+        />
+      );
+
     case "clock": {
       const mode = prefs.clockMode === "digital" ? "digital" : "analog";
-      const year = clockNow.getFullYear();
-      const month = clockNow.getMonth();
-      const todayDate = clockNow.getDate();
-      const firstDayOffset = new Date(year, month, 1).getDay();
-      const daysInMonth = new Date(year, month + 1, 0).getDate();
-      const calendarDays = Array.from({ length: firstDayOffset + daysInMonth }, (_, idx) =>
-        idx < firstDayOffset ? null : idx - firstDayOffset + 1,
-      );
+      const monthUpper = clockNow.toLocaleDateString("en-US", { month: "long" }).toUpperCase();
+      const yearNum = clockNow.getFullYear();
+      const todayWeekday = clockNow.getDay();
+      const clockCalendarCells = buildCalendarGridCells(clockNow);
+
+      if (isSmall) {
+        return (
+          <div
+            key="clock"
+            data-widget-size={size}
+            data-clock-widget={mode}
+            className="rounded-[18px] border-0 bg-white/95 dark:bg-[#1c1f26]/95 backdrop-blur-2xl shadow-[0_12px_32px_rgba(0,0,0,0.18),0_2px_8px_rgba(0,0,0,0.08)] dark:shadow-[0_14px_36px_rgba(0,0,0,0.45)] h-full relative p-0 flex items-center justify-center transition-all"
+          >
+            <button
+              type="button"
+              onClick={() => {
+                if (!isPreview) {
+                  onLaunchRoute("/clock");
+                  onClose();
+                }
+              }}
+              aria-label={`Open Clock (${mode})`}
+              className="w-full h-full flex items-center justify-center cursor-pointer border-none bg-transparent p-0"
+            >
+              <ClockWidgetFace mode={mode} now={clockNow} isLightMode={isLightMode} fullFace />
+            </button>
+          </div>
+        );
+      }
 
       return (
         <div
           key="clock"
           data-widget-size={size}
-          className={`${cardSurfaceClass} h-full ${isSmall ? "p-3.5" : "p-4"} flex flex-col justify-between`}
+          data-clock-widget={mode}
+          className={`${cardSurfaceClass} h-full p-4 flex flex-col justify-between`}
         >
           <div className="flex items-center justify-between gap-1.5 mb-1.5">
             <div className="flex items-center gap-1.5 min-w-0">
               <Clock className="w-4 h-4 fluent-3d-icon shrink-0" style={{ color: "#0078d4" }} />
-              <span className="text-[12.5px] font-medium truncate">
-                {isSmall ? "Clock" : "Calendar and Clock"}
-              </span>
+              <span className="text-[13.5px] font-medium truncate">Calendar and Clock</span>
             </div>
             <div className="flex items-center gap-1 shrink-0">
               <div className="flex items-center p-0.5 rounded-[6px] bg-black/[0.06] dark:bg-white/[0.08]">
-                {(["analog", "digital"] as const).map((opt) => {
-                  const active = mode === opt;
+                {CLOCK_MODE_OPTIONS.map((opt) => {
+                  const active = mode === opt.id;
                   return (
                     <button
-                      key={opt}
+                      key={opt.id}
                       type="button"
-                      onClick={() => updatePrefs((p) => ({ ...p, clockMode: opt }))}
-                      className={`px-1.5 py-0.5 rounded-[4px] text-[10px] font-medium transition-colors cursor-pointer border-none whitespace-nowrap ${
+                      onClick={() => updatePrefs((p) => ({ ...p, clockMode: opt.id }))}
+                      className={`px-1.5 py-0.5 rounded-[4px] text-[11px] font-medium transition-colors cursor-pointer border-none whitespace-nowrap ${
                         active
                           ? "bg-white dark:bg-white/[0.16] shadow-xs font-semibold"
                           : "bg-transparent opacity-70 hover:opacity-100"
                       }`}
                     >
-                      {opt === "analog" ? "Analog" : "Digital"}
+                      {opt.label}
                     </button>
                   );
                 })}
               </div>
-              {renderMenu("clock")}
             </div>
           </div>
 
           {isLarge ? (
-            <div className="flex-1 flex flex-col justify-between gap-3 pt-1">
+            <div className="flex-1 flex flex-col justify-between gap-2.5 pt-1">
               <ClockWidgetFace mode={mode} now={clockNow} isLightMode={isLightMode} />
-              <div className="pt-3 border-t border-black/[0.06] dark:border-white/[0.08]">
-                <div className="grid grid-cols-7 gap-1 text-center text-[10px] font-semibold mb-1.5 opacity-60">
+              <div className="pt-2.5 border-t border-black/[0.06] dark:border-white/[0.08]">
+                <div className="flex items-baseline gap-1.5 mb-1.5">
+                  <span className="text-[12px] font-bold tracking-[0.04em] uppercase">
+                    {monthUpper}
+                  </span>
+                  <span
+                    className="text-[12px] font-bold tabular-nums"
+                    style={{ color: isLightMode ? "#e11d48" : "#fb7185" }}
+                  >
+                    {yearNum}
+                  </span>
+                </div>
+                <div className="grid grid-cols-7 gap-1 text-center text-[11px] font-bold mb-1">
                   {["S", "M", "T", "W", "T", "F", "S"].map((d, idx) => (
-                    <span key={`${d}-${idx}`}>{d}</span>
+                    <span
+                      key={`${d}-${idx}`}
+                      style={{
+                        color:
+                          idx === todayWeekday
+                            ? isLightMode
+                              ? "#2563eb"
+                              : "#60a5fa"
+                            : isLightMode
+                              ? "rgba(17,24,39,0.55)"
+                              : "rgba(255,255,255,0.55)",
+                      }}
+                    >
+                      {d}
+                    </span>
                   ))}
                 </div>
-                <div className="grid grid-cols-7 gap-1 text-center text-[11px] tabular-nums">
-                  {calendarDays.map((day, idx) =>
-                    day === null ? (
-                      <span key={`empty-${idx}`} />
-                    ) : (
-                      <span
-                        key={day}
-                        className={`h-6 flex items-center justify-center rounded-full ${
-                          day === todayDate ? "bg-[#0078d4] text-white font-semibold" : "opacity-85"
-                        }`}
-                      >
-                        {day}
-                      </span>
-                    ),
-                  )}
+                <div className="grid grid-cols-7 gap-y-0.5 gap-x-1 text-center text-[12px] font-medium tabular-nums">
+                  {clockCalendarCells.map((cell) => (
+                    <span
+                      key={cell.key}
+                      className={`h-6 w-6 mx-auto flex items-center justify-center rounded-[6px] ${
+                        cell.isToday
+                          ? "bg-[#2563eb] dark:bg-[#0a84ff] text-white font-bold shadow-xs"
+                          : cell.inMonth
+                            ? ""
+                            : "opacity-30"
+                      }`}
+                    >
+                      {cell.day}
+                    </span>
+                  ))}
                 </div>
               </div>
             </div>
           ) : (
-            <ClockWidgetFace
-              mode={mode}
-              now={clockNow}
-              isLightMode={isLightMode}
-              compact={isSmall}
-            />
+            <ClockWidgetFace mode={mode} now={clockNow} isLightMode={isLightMode} />
           )}
         </div>
       );
     }
+
+    case "notes":
+      return <NotesQuickWidget key="notes" size={size} isPreview={isPreview} />;
 
     default:
       return null;
@@ -2179,11 +2771,6 @@ export const WidgetPreviewCard: React.FC<WidgetPreviewCardProps> = ({
         setFocusRunning,
         onLaunchRoute: () => {},
         onClose: () => {},
-        renderMenu: () => (
-          <span className="w-7 h-7 rounded-[6px] flex items-center justify-center opacity-70 pointer-events-none shrink-0">
-            <MoreHorizontal className="w-4 h-4" />
-          </span>
-        ),
       })}
     </div>
   );
@@ -2219,8 +2806,11 @@ export const WindowsWidgetsBoard: React.FC<WindowsWidgetsBoardProps> = ({
   const { data: liveCityWeather } = useCityWeather(prefs.selectedCityId);
 
   // Interactive widget states
-  const [openMenuWidget, setOpenMenuWidget] = useState<WidgetId | null>(null);
-  const [isResizeMenuOpen, setIsResizeMenuOpen] = useState(false);
+  const [widgetContextMenu, setWidgetContextMenu] = useState<{
+    id: WidgetId;
+    x: number;
+    y: number;
+  } | null>(null);
   const [isCityPickerOpen, setIsCityPickerOpen] = useState(false);
   const [showFullForecast, setShowFullForecast] = useState(false);
   const [showExpandedMarkets, setShowExpandedMarkets] = useState(false);
@@ -2312,6 +2902,13 @@ export const WindowsWidgetsBoard: React.FC<WindowsWidgetsBoardProps> = ({
     return () => clearInterval(t);
   }, [focusRunning]);
 
+  // Clear transient context menu when pane closes
+  useEffect(() => {
+    if (!isOpen) {
+      setWidgetContextMenu(null);
+    }
+  }, [isOpen]);
+
   // Outside click & Escape handling
   useEffect(() => {
     if (!isOpen) return;
@@ -2319,6 +2916,7 @@ export const WindowsWidgetsBoard: React.FC<WindowsWidgetsBoardProps> = ({
       const target = e.target as HTMLElement;
       if (
         target.closest("#btn-taskbar-weather") ||
+        target.closest("[data-windows-context-menu]") ||
         (isMobileMode && target.closest("#btn-taskbar-clock-tray"))
       ) {
         return;
@@ -2329,9 +2927,8 @@ export const WindowsWidgetsBoard: React.FC<WindowsWidgetsBoardProps> = ({
     };
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
-        if (openMenuWidget) {
-          setOpenMenuWidget(null);
-          setIsResizeMenuOpen(false);
+        if (widgetContextMenu) {
+          setWidgetContextMenu(null);
         } else {
           onClose();
         }
@@ -2343,7 +2940,7 @@ export const WindowsWidgetsBoard: React.FC<WindowsWidgetsBoardProps> = ({
       document.removeEventListener("mousedown", handleMouseDown);
       window.removeEventListener("keydown", handleKeyDown);
     };
-  }, [isOpen, openMenuWidget, onClose, isMobileMode]);
+  }, [isOpen, widgetContextMenu, onClose, isMobileMode]);
 
   const activeWeather = useMemo(() => {
     const selected =
@@ -2357,8 +2954,6 @@ export const WindowsWidgetsBoard: React.FC<WindowsWidgetsBoardProps> = ({
       ...p,
       enabledWidgets: p.enabledWidgets.filter((w) => w !== id),
     }));
-    setOpenMenuWidget(null);
-    setIsResizeMenuOpen(false);
     showAppToast("Widget unpinned", "info");
   };
 
@@ -2367,8 +2962,6 @@ export const WindowsWidgetsBoard: React.FC<WindowsWidgetsBoardProps> = ({
       ...p,
       enabledWidgets: [id, ...p.enabledWidgets.filter((w) => w !== id)],
     }));
-    setOpenMenuWidget(null);
-    setIsResizeMenuOpen(false);
     showAppToast("Moved widget to top", "success");
   };
 
@@ -2380,8 +2973,6 @@ export const WindowsWidgetsBoard: React.FC<WindowsWidgetsBoardProps> = ({
         [id]: nextSize,
       },
     }));
-    setOpenMenuWidget(null);
-    setIsResizeMenuOpen(false);
   };
 
   const pinWidgetOutToDesktop = (id: WidgetId) => {
@@ -2398,8 +2989,6 @@ export const WindowsWidgetsBoard: React.FC<WindowsWidgetsBoardProps> = ({
       typeof window !== "undefined" ? window.innerWidth : 1280,
       typeof window !== "undefined" ? window.innerHeight - 64 : 720,
     );
-    setOpenMenuWidget(null);
-    setIsResizeMenuOpen(false);
     showAppToast(`Pinned ${entry?.title || id} widget to Desktop`, { appName: "Widgets" });
   };
 
@@ -2417,407 +3006,399 @@ export const WindowsWidgetsBoard: React.FC<WindowsWidgetsBoardProps> = ({
   };
 
   const openAddWidgetsWindow = () => {
-    setOpenMenuWidget(null);
-    setIsResizeMenuOpen(false);
     onClose();
     onLaunchRoute("/add-widgets");
   };
 
-  const cardSurfaceClass =
-    "rounded-[18px] border border-white/55 dark:border-white/[0.14] bg-white/80 dark:bg-[#1e222b]/80 backdrop-blur-2xl shadow-[0_12px_32px_rgba(0,0,0,0.18),0_2px_8px_rgba(0,0,0,0.08)] dark:shadow-[0_14px_36px_rgba(0,0,0,0.45)] transition-all";
+  const openNotesWidgetInSlateboard = () => {
+    const { id: noteId, text } = getActiveNotesWidgetPlainText();
+    dispatchOpenInSlateboard({
+      id: noteId ? `notes-widget-${noteId}` : "notes-widget-quick",
+      name: "Quick Note.txt",
+      textContent: text,
+      fileExtension: "txt",
+    });
+    onClose();
+    onLaunchRoute("/notepad");
+  };
 
-  const renderWidgetMenu = (id: WidgetId) => {
+  const cardSurfaceClass =
+    "rounded-[18px] border-0 bg-white/80 dark:bg-[#1e222b]/80 backdrop-blur-2xl shadow-[0_12px_32px_rgba(0,0,0,0.18),0_2px_8px_rgba(0,0,0,0.08)] dark:shadow-[0_14px_36px_rgba(0,0,0,0.45)] transition-all";
+
+  const boardZoom = isMobileMode ? 0.92 : 0.86;
+
+  const getWidgetContextMenuItems = (id: WidgetId): WindowsContextMenuItem[] => {
     const currentSize = getWidgetSize(prefs, id);
-    return (
-      <div className="relative shrink-0" onMouseDown={(e) => e.stopPropagation()}>
-        <button
-          type="button"
-          aria-label="Widget options"
-          onClick={(e) => {
-            e.stopPropagation();
-            setIsResizeMenuOpen(false);
-            setOpenMenuWidget((prev) => (prev === id ? null : id));
-          }}
-          className="w-7 h-7 rounded-[6px] flex items-center justify-center hover:bg-black/[0.06] dark:hover:bg-white/[0.09] transition-colors cursor-pointer border-none bg-transparent"
-        >
-          <MoreHorizontal className="w-4 h-4" />
-        </button>
-        <AnimatePresence>
-          {openMenuWidget === id && (
-            <div
-              className="fluent-context-menu-wrapper absolute right-0 top-8 z-50 pointer-events-auto"
-              onMouseDown={(e) => e.stopPropagation()}
-            >
-              <motion.div
-                {...(settings.reduceAllMotion || settings.animateContextualMenus === false
-                  ? {
-                      initial: { opacity: 1 },
-                      animate: { opacity: 1 },
-                      exit: { opacity: 0, transition: { duration: 0 } },
-                    }
-                  : contextMenuMotionProps)}
-                role="menu"
-                style={flyoutPanelStyle}
-                className={`w-[196px] ${flyoutPanelClassName} fluent-context-menu shadow-none text-[#111827] dark:text-white`}
-              >
-                <button
-                  type="button"
-                  role="menuitem"
-                  onClick={() => pinWidgetToTop(id)}
-                  className="w-full h-8 px-2.5 rounded-[5px] flex items-center gap-2.5 text-[12px] hover:bg-black/[0.06] dark:hover:bg-white/[0.08] cursor-pointer text-left border-none bg-transparent"
-                >
-                  <ArrowUpToLine className="w-[17px] h-[17px] shrink-0 text-[#111827] dark:text-white" />
-                  <span>Move to top</span>
-                </button>
-                <button
-                  type="button"
-                  role="menuitem"
-                  onClick={() => pinWidgetOutToDesktop(id)}
-                  className="w-full h-8 px-2.5 rounded-[5px] flex items-center gap-2.5 text-[12px] hover:bg-black/[0.06] dark:hover:bg-white/[0.08] cursor-pointer text-left border-none bg-transparent"
-                >
-                  <Pin className="w-[17px] h-[17px] shrink-0 text-[#111827] dark:text-white" />
-                  <span>Pin to desktop</span>
-                </button>
-                <button
-                  type="button"
-                  role="menuitem"
-                  aria-haspopup="menu"
-                  aria-expanded={isResizeMenuOpen}
-                  onClick={() => setIsResizeMenuOpen((prev) => !prev)}
-                  className="w-full h-8 px-2.5 rounded-[5px] flex items-center justify-between gap-2 text-[12px] hover:bg-black/[0.06] dark:hover:bg-white/[0.08] cursor-pointer text-left border-none bg-transparent"
-                >
-                  <span className="flex items-center gap-2.5">
-                    <Maximize2 className="w-[17px] h-[17px] shrink-0 text-[#111827] dark:text-white" />
-                    <span>Resize</span>
-                  </span>
-                  {isResizeMenuOpen ? (
-                    <ChevronDown className="w-3.5 h-3.5 opacity-65 shrink-0" />
-                  ) : (
-                    <ChevronRight className="w-3.5 h-3.5 opacity-65 shrink-0" />
-                  )}
-                </button>
-                {isResizeMenuOpen && (
-                  <div
-                    role="menu"
-                    aria-label="Widget sizes"
-                    className="my-1 pl-2 pr-0.5 py-1 rounded-[6px] bg-black/[0.035] dark:bg-white/[0.05] space-y-0.5"
-                  >
-                    {WIDGET_SIZE_OPTIONS.map((opt) => {
-                      const active = currentSize === opt.id;
-                      return (
-                        <button
-                          key={opt.id}
-                          type="button"
-                          role="menuitemradio"
-                          aria-checked={active}
-                          onClick={() => resizeWidget(id, opt.id)}
-                          className={`w-full h-7 px-2 rounded-[5px] flex items-center justify-between text-[11.5px] cursor-pointer text-left border-none ${
-                            active
-                              ? "bg-black/[0.07] dark:bg-white/[0.12] font-semibold"
-                              : "bg-transparent hover:bg-black/[0.05] dark:hover:bg-white/[0.08]"
-                          }`}
-                        >
-                          <span>{opt.label}</span>
-                          {active && (
-                            <Check className="w-3.5 h-3.5 shrink-0 text-[#0067c0] dark:text-[#4cc2ff]" />
-                          )}
-                        </button>
-                      );
-                    })}
-                  </div>
-                )}
-                <button
-                  type="button"
-                  role="menuitem"
-                  onClick={() => {
-                    setOpenMenuWidget(null);
-                    setIsResizeMenuOpen(false);
-                    showAppToast("Widget refreshed", "info");
-                  }}
-                  className="w-full h-8 px-2.5 rounded-[5px] flex items-center gap-2.5 text-[12px] hover:bg-black/[0.06] dark:hover:bg-white/[0.08] cursor-pointer text-left border-none bg-transparent"
-                >
-                  <RotateCw className="w-[17px] h-[17px] shrink-0 text-[#111827] dark:text-white" />
-                  <span>Refresh</span>
-                </button>
-                <div className="h-[1px] my-1 bg-black/10 dark:bg-white/10" />
-                <button
-                  type="button"
-                  role="menuitem"
-                  onClick={() => removeWidget(id)}
-                  className="w-full h-8 px-2.5 rounded-[5px] flex items-center gap-2.5 text-[12px] hover:bg-rose-500/10 cursor-pointer text-left border-none bg-transparent"
-                  style={{ color: isLightMode ? "#c42b1c" : "#ff99a4" }}
-                >
-                  <Trash2 className="w-[17px] h-[17px] shrink-0" />
-                  <span>Unpin widget</span>
-                </button>
-              </motion.div>
-            </div>
-          )}
-        </AnimatePresence>
-      </div>
+    const items: WindowsContextMenuItem[] = [
+      {
+        id: `ctx-move-top-${id}`,
+        label: "Move to top",
+        icon: <ArrowUpToLine className="w-5 h-5" />,
+        onSelect: () => pinWidgetToTop(id),
+      },
+      {
+        id: `ctx-pin-desktop-${id}`,
+        label: "Pin to desktop",
+        icon: <Pin className="w-5 h-5" />,
+        onSelect: () => pinWidgetOutToDesktop(id),
+      },
+      {
+        id: `ctx-resize-${id}`,
+        label: "Resize",
+        icon: <Maximize2 className="w-5 h-5" />,
+        submenu: WIDGET_SIZE_OPTIONS.map((opt) => ({
+          id: `ctx-resize-${id}-${opt.id}`,
+          label: opt.label,
+          checked: currentSize === opt.id,
+          onSelect: () => resizeWidget(id, opt.id),
+        })),
+      },
+    ];
+
+    if (id === "clock") {
+      items.push({ id: `ctx-clock-div-${id}`, divider: true });
+      for (const opt of CLOCK_MODE_OPTIONS) {
+        items.push({
+          id: `ctx-clock-mode-${opt.id}`,
+          label: opt.label,
+          checked: (prefs.clockMode || "analog") === opt.id,
+          onSelect: () => updatePrefs((p) => ({ ...p, clockMode: opt.id })),
+        });
+      }
+    }
+
+    if (id === "calendar" && currentSize === "small") {
+      items.push({ id: `ctx-cal-div-${id}`, divider: true });
+      for (const opt of CALENDAR_STYLE_OPTIONS) {
+        items.push({
+          id: `ctx-cal-style-${opt.id}`,
+          label: opt.label,
+          checked: (prefs.calendarSmallStyle || "red-header") === opt.id,
+          onSelect: () => updatePrefs((p) => ({ ...p, calendarSmallStyle: opt.id })),
+        });
+      }
+    }
+
+    if (id === "notes") {
+      items.push({
+        id: "ctx-notes-slateboard",
+        label: "Open in Slateboard",
+        icon: <Fluent3DNotepadIcon className="w-5 h-5" />,
+        onSelect: openNotesWidgetInSlateboard,
+      });
+    }
+
+    items.push(
+      {
+        id: `ctx-refresh-${id}`,
+        label: "Refresh",
+        icon: <RotateCw className="w-5 h-5" />,
+        onSelect: () => showAppToast("Widget refreshed", "info"),
+      },
+      { id: `ctx-unpin-div-${id}`, divider: true },
+      {
+        id: `ctx-unpin-${id}`,
+        label: "Unpin widget",
+        icon: <Trash2 className="w-5 h-5" />,
+        danger: true,
+        onSelect: () => removeWidget(id),
+      },
     );
+
+    return items;
   };
 
   return createPortal(
-    <AnimatePresence>
-      {isOpen && (
-        <motion.div
-          key="windows-widgets-dashboard-portal"
-          initial={
-            settings.reduceAllMotion || settings.animateDockFlyouts === false
-              ? false
-              : taskbarLocation === "right"
-                ? { x: "104%", opacity: 0 }
-                : { x: "-104%", opacity: 0 }
-          }
-          animate={{
-            x: 0,
-            y: 0,
-            opacity: 1,
-            transition:
+    <>
+      <AnimatePresence>
+        {isOpen && (
+          <motion.div
+            key="windows-widgets-dashboard-portal"
+            data-widgets-pane-backdrop="true"
+            initial={
               settings.reduceAllMotion || settings.animateDockFlyouts === false
-                ? { duration: 0 }
-                : { duration: 0.28, ease: [0.16, 1, 0.3, 1] },
-          }}
-          exit={
-            settings.reduceAllMotion || settings.animateDockFlyouts === false
-              ? undefined
-              : taskbarLocation === "right"
-                ? {
-                    x: "104%",
-                    opacity: 0,
-                    transition: { duration: 0.2, ease: [0.4, 0, 1, 1] },
-                  }
-                : {
-                    x: "-104%",
-                    opacity: 0,
-                    transition: { duration: 0.2, ease: [0.4, 0, 1, 1] },
-                  }
-          }
-          style={{
-            position: "fixed",
-            left: isMobileMode
-              ? "10px"
-              : taskbarLocation === "right"
-                ? undefined
-                : taskbarLocation === "left"
-                  ? `${taskbarThickness + taskbarBottomGap + 12}px`
-                  : "14px",
-            right:
-              taskbarLocation === "right"
-                ? `${taskbarThickness + taskbarBottomGap + 12}px`
-                : undefined,
-            bottom: isMobileMode
-              ? `${MOBILE_TASKBAR_HEIGHT_PX + 8}px`
-              : isReimaginedDockbar || taskbarLocation === "top"
-                ? undefined
-                : taskbarLocation === "bottom"
-                  ? `${taskbarThickness + taskbarBottomGap + 12}px`
-                  : "14px",
-            top: isMobileMode
-              ? `${MOBILE_TOP_BAR_HEIGHT_PX + 8}px`
-              : isReimaginedDockbar
-                ? taskbarLocation === "top"
-                  ? `${REIMAGINED_TOP_BAR_HEIGHT_PX + taskbarThickness + taskbarBottomGap + 12}px`
-                  : `${REIMAGINED_TOP_BAR_HEIGHT_PX + 10}px`
-                : taskbarLocation === "top"
-                  ? `${taskbarThickness + taskbarBottomGap + 12}px`
-                  : undefined,
-            width: isMobileMode
-              ? "calc(100vw - 20px)"
-              : taskbarLocation === "left" || taskbarLocation === "right"
-                ? `min(432px, calc(100vw - ${taskbarThickness + taskbarBottomGap + 28}px))`
-                : "min(432px, calc(100vw - 28px))",
-            maxHeight: isMobileMode
-              ? `calc(100vh - ${MOBILE_TOP_BAR_HEIGHT_PX + MOBILE_TASKBAR_HEIGHT_PX + 16}px)`
-              : isReimaginedDockbar
-                ? `calc(100vh - ${
-                    REIMAGINED_TOP_BAR_HEIGHT_PX +
-                    (taskbarLocation === "left" || taskbarLocation === "right"
-                      ? 0
-                      : taskbarThickness + taskbarBottomGap) +
-                    24
-                  }px)`
-                : taskbarLocation === "left" || taskbarLocation === "right"
-                  ? "calc(100vh - 28px)"
-                  : `calc(100vh - ${taskbarThickness + taskbarBottomGap + 28}px)`,
-            zIndex: 8995,
-            backgroundColor: "transparent",
-          }}
-          className="pointer-events-auto flex flex-col overflow-y-auto overflow-x-hidden no-scrollbar"
-        >
-          {/* Floating macOS-style transparent Widgets Pane (pinned widgets only, max 2 small widgets per row) */}
-          <div
-            ref={boardRef}
-            id="windows-widgets-board"
-            data-widgets-pane="macos"
-            onMouseDown={() => {
-              if (openMenuWidget) {
-                setOpenMenuWidget(null);
-                setIsResizeMenuOpen(false);
-              }
+                ? false
+                : taskbarLocation === "right"
+                  ? { x: "calc(100% + 96px)" }
+                  : { x: "calc(-100% - 96px)" }
+            }
+            animate={{
+              x: 0,
+              y: 0,
+              transition:
+                settings.reduceAllMotion || settings.animateDockFlyouts === false
+                  ? { duration: 0 }
+                  : { duration: 0.28, ease: [0.16, 1, 0.3, 1] },
             }}
+            exit={
+              settings.reduceAllMotion || settings.animateDockFlyouts === false
+                ? undefined
+                : taskbarLocation === "right"
+                  ? {
+                      x: "calc(100% + 96px)",
+                      transition: { duration: 0.22, ease: [0.4, 0, 1, 1] },
+                    }
+                  : {
+                      x: "calc(-100% - 96px)",
+                      transition: { duration: 0.22, ease: [0.4, 0, 1, 1] },
+                    }
+            }
             style={{
+              position: "fixed",
+              left: isMobileMode
+                ? "0px"
+                : taskbarLocation === "right"
+                  ? undefined
+                  : taskbarLocation === "left"
+                    ? `${taskbarThickness + taskbarBottomGap}px`
+                    : "0px",
+              right:
+                taskbarLocation === "right"
+                  ? `${taskbarThickness + taskbarBottomGap}px`
+                  : undefined,
+              bottom: "0px",
+              top: isMobileMode
+                ? `${MOBILE_TOP_BAR_HEIGHT_PX}px`
+                : isReimaginedDockbar
+                  ? `${
+                      (settings.autoHideMenuBar ? 0 : REIMAGINED_TOP_BAR_HEIGHT_PX) +
+                      (taskbarLocation === "top" ? taskbarThickness + taskbarBottomGap : 0)
+                    }px`
+                  : taskbarLocation === "top"
+                    ? `${taskbarThickness + taskbarBottomGap}px`
+                    : "0px",
+              width: isMobileMode ? "100vw" : "380px",
+              maxWidth: isMobileMode
+                ? "100vw"
+                : taskbarLocation === "left" || taskbarLocation === "right"
+                  ? `calc(100vw - ${taskbarThickness + taskbarBottomGap}px)`
+                  : "100vw",
+              zIndex: 8995,
               backgroundColor: "transparent",
-              zoom: isMobileMode ? 0.88 : 0.8,
+              backdropFilter:
+                settings.spatialGlass !== false ? "blur(32px) saturate(150%)" : "none",
+              WebkitBackdropFilter:
+                settings.spatialGlass !== false ? "blur(32px) saturate(150%)" : "none",
             }}
-            className="relative w-full flex flex-col gap-3 select-none text-[#111827] dark:text-white pr-0.5 pb-1"
+            className="pointer-events-auto flex flex-col overflow-y-auto overflow-x-hidden no-scrollbar"
           >
-            {prefs.enabledWidgets.length === 0 ? (
-              <div
-                className={`${cardSurfaceClass} p-6 text-center space-y-3 max-w-[360px] ${
-                  taskbarLocation === "right" ? "ml-auto" : ""
-                }`}
-              >
-                <p className="text-[13.5px] font-medium">No pinned widgets yet.</p>
-                <button
-                  type="button"
-                  id="btn-widgets-add"
-                  onClick={openAddWidgetsWindow}
-                  className="fluent-btn-primary h-8 px-4 rounded-[8px] bg-[#0078d4] text-[12.5px] font-medium cursor-pointer border-none inline-flex items-center gap-1.5"
-                  style={{ color: "#ffffff" }}
-                >
-                  <Plus className="w-4 h-4" />
-                  <span>Add widgets</span>
-                </button>
-              </div>
-            ) : (
-              <>
+            {/* Floating macOS-style transparent Widgets Pane (pinned widgets only, max 2 small widgets per row) */}
+            <div
+              ref={boardRef}
+              id="windows-widgets-board"
+              data-widgets-pane="macos"
+              onMouseDown={() => {
+                if (widgetContextMenu) {
+                  setWidgetContextMenu(null);
+                }
+              }}
+              style={{
+                backgroundColor: "transparent",
+                zoom: boardZoom,
+                paddingBottom: `${
+                  isMobileMode
+                    ? MOBILE_TASKBAR_HEIGHT_PX + 20
+                    : taskbarLocation === "bottom"
+                      ? taskbarThickness + taskbarBottomGap + 24
+                      : 20
+                }px`,
+              }}
+              className="relative w-full min-h-full flex flex-col gap-3 select-none text-[#111827] dark:text-white px-3.5 pt-3"
+            >
+              {prefs.enabledWidgets.length === 0 ? (
                 <div
-                  data-testid="pinned-widgets-grid"
-                  className="grid grid-cols-2 sm:grid-cols-4 grid-flow-dense gap-3 auto-rows-[90px] items-stretch"
+                  className={`${cardSurfaceClass} p-6 text-center space-y-3 max-w-[360px] ${
+                    taskbarLocation === "right" ? "ml-auto" : ""
+                  }`}
                 >
-                  {prefs.enabledWidgets.map((wId) => {
-                    const catTitle = WIDGET_CATALOG.find((c) => c.id === wId)?.title || wId;
-                    const isDragging = draggingWidgetId === wId;
-                    const isDragTarget = dragOverWidgetId === wId && draggingWidgetId !== wId;
-                    const widgetSize = getWidgetSize(prefs, wId);
-                    const isExpanded =
-                      (wId === "weather" && widgetSize === "wide" && showFullForecast) ||
-                      (wId === "markets" && widgetSize === "wide" && showExpandedMarkets);
-                    const spanClass = getWidgetSpanClass(widgetSize, isExpanded);
-                    const hasOpenPopup =
-                      openMenuWidget === wId || (wId === "weather" && isCityPickerOpen);
-                    return (
-                      <div
-                        key={wId}
-                        data-widget-id={wId}
-                        data-widget-size={widgetSize}
-                        draggable
-                        onDragStart={(e) => {
-                          e.dataTransfer.effectAllowed = "copyMove";
-                          e.dataTransfer.setData("text/plain", `widget:${wId}`);
-                          setSodiumDragData(
-                            e,
-                            { kind: "widget", widgetId: wId, title: catTitle },
-                            { preserveTextPlain: true },
-                          );
-                          setDraggingWidgetId(wId);
-                          setDragOverWidgetId(null);
-                        }}
-                        onDragOver={(e) => {
-                          if (!draggingWidgetId || draggingWidgetId === wId) return;
-                          e.preventDefault();
-                          e.stopPropagation();
-                          e.dataTransfer.dropEffect = "move";
-                          if (dragOverWidgetId !== wId) {
-                            setDragOverWidgetId(wId);
-                          }
-                        }}
-                        onDragLeave={(e) => {
-                          if (!e.currentTarget.contains(e.relatedTarget as Node | null)) {
-                            setDragOverWidgetId((prev) => (prev === wId ? null : prev));
-                          }
-                        }}
-                        onDrop={(e) => {
-                          e.preventDefault();
-                          e.stopPropagation();
-                          const droppedRaw = e.dataTransfer.getData("text/plain");
-                          const sourceId =
-                            draggingWidgetId ||
-                            (droppedRaw.startsWith("widget:")
-                              ? (droppedRaw.replace("widget:", "") as WidgetId)
-                              : null);
-                          if (sourceId && sourceId !== wId) {
-                            reorderWidgets(sourceId, wId);
-                          }
-                          setDraggingWidgetId(null);
-                          setDragOverWidgetId(null);
-                        }}
-                        onDragEnd={() => {
-                          setDraggingWidgetId(null);
-                          setDragOverWidgetId(null);
-                        }}
-                        className={`${spanClass} relative h-full rounded-[18px] transition-all cursor-grab active:cursor-grabbing ${
-                          hasOpenPopup ? "z-30" : ""
-                        } ${isDragging ? "opacity-45 scale-[0.98]" : ""} ${
-                          isDragTarget
-                            ? "ring-2 ring-[#0078d4] dark:ring-[#4cc2ff] scale-[1.01]"
-                            : ""
-                        }`}
-                      >
-                        {renderWidgetCardSurface({
-                          id: wId,
-                          size: widgetSize,
-                          prefs,
-                          updatePrefs,
-                          activeWeather,
-                          galleryPhotos,
-                          photoIdx,
-                          setPhotoIdx,
-                          clockNow,
-                          isLightMode,
-                          isPreview: false,
-                          isCityPickerOpen,
-                          setIsCityPickerOpen,
-                          showFullForecast,
-                          setShowFullForecast,
-                          showExpandedMarkets,
-                          setShowExpandedMarkets,
-                          tipIndex,
-                          setTipIndex,
-                          gamesPage,
-                          setGamesPage,
-                          quizExpanded,
-                          setQuizExpanded,
-                          quizChoice,
-                          setQuizChoice,
-                          countdownEventIdx,
-                          setCountdownEventIdx,
-                          timerSeconds,
-                          timerRunning,
-                          setTimerSeconds,
-                          setTimerRunning,
-                          focusSeconds,
-                          focusRunning,
-                          setFocusSeconds,
-                          setFocusRunning,
-                          onLaunchRoute,
-                          onClose,
-                          renderMenu: renderWidgetMenu,
-                        })}
-                      </div>
-                    );
-                  })}
-                </div>
-
-                <div className="flex justify-center pt-0.5">
+                  <p className="text-[14.5px] font-medium">No pinned widgets yet.</p>
                   <button
                     type="button"
                     id="btn-widgets-add"
                     onClick={openAddWidgetsWindow}
-                    className="h-8 px-4 rounded-[10px] border border-white/50 dark:border-white/[0.14] bg-white/75 dark:bg-[#1e222b]/75 hover:bg-white/90 dark:hover:bg-[#272c38]/90 backdrop-blur-2xl shadow-md text-[12px] font-medium cursor-pointer inline-flex items-center gap-1.5 transition-colors"
+                    className="fluent-btn-primary h-9 px-4 rounded-[8px] bg-[#0078d4] text-[13.5px] font-medium cursor-pointer border-none inline-flex items-center gap-1.5"
+                    style={{ color: "#ffffff" }}
                   >
-                    <Plus className="w-3.5 h-3.5" />
-                    <span>Add widgets</span>
+                    <Plus className="w-4 h-4" />
+                    <span>Widgets picker</span>
                   </button>
                 </div>
-              </>
-            )}
-          </div>
-        </motion.div>
-      )}
-    </AnimatePresence>,
+              ) : (
+                <>
+                  <div
+                    data-testid="pinned-widgets-grid"
+                    className="grid grid-cols-2 sm:grid-cols-4 grid-flow-dense gap-3 auto-rows-[106px] items-stretch"
+                  >
+                    {prefs.enabledWidgets.map((wId) => {
+                      const catTitle = WIDGET_CATALOG.find((c) => c.id === wId)?.title || wId;
+                      const shortLabel = getWidgetShortLabel(wId);
+                      const isDragging = draggingWidgetId === wId;
+                      const isDragTarget = dragOverWidgetId === wId && draggingWidgetId !== wId;
+                      const widgetSize = getWidgetSize(prefs, wId);
+                      const isExpanded =
+                        (wId === "weather" && widgetSize === "wide" && showFullForecast) ||
+                        (wId === "markets" && widgetSize === "wide" && showExpandedMarkets);
+                      const spanClass = getWidgetSpanClass(widgetSize, isExpanded);
+                      const hasOpenPopup = wId === "weather" && isCityPickerOpen;
+                      return (
+                        <div
+                          key={wId}
+                          data-widget-id={wId}
+                          data-widget-size={widgetSize}
+                          draggable
+                          onContextMenu={(e) => {
+                            e.preventDefault();
+                            e.stopPropagation();
+                            setWidgetContextMenu({ id: wId, x: e.clientX, y: e.clientY });
+                          }}
+                          onDragStart={(e) => {
+                            const targetEl = e.target as HTMLElement | null;
+                            if (
+                              targetEl?.closest("input, textarea, select, [contenteditable='true']")
+                            ) {
+                              e.preventDefault();
+                              return;
+                            }
+                            e.dataTransfer.effectAllowed = "copyMove";
+                            e.dataTransfer.setData("text/plain", `widget:${wId}`);
+                            setSodiumDragData(
+                              e,
+                              { kind: "widget", widgetId: wId, title: catTitle },
+                              { preserveTextPlain: true },
+                            );
+                            setDraggingWidgetId(wId);
+                            setDragOverWidgetId(null);
+                          }}
+                          onDragOver={(e) => {
+                            if (!draggingWidgetId || draggingWidgetId === wId) return;
+                            e.preventDefault();
+                            e.stopPropagation();
+                            e.dataTransfer.dropEffect = "move";
+                            if (dragOverWidgetId !== wId) {
+                              setDragOverWidgetId(wId);
+                            }
+                          }}
+                          onDragLeave={(e) => {
+                            if (!e.currentTarget.contains(e.relatedTarget as Node | null)) {
+                              setDragOverWidgetId((prev) => (prev === wId ? null : prev));
+                            }
+                          }}
+                          onDrop={(e) => {
+                            e.preventDefault();
+                            e.stopPropagation();
+                            const droppedRaw = e.dataTransfer.getData("text/plain");
+                            const sourceId =
+                              draggingWidgetId ||
+                              (droppedRaw.startsWith("widget:")
+                                ? (droppedRaw.replace("widget:", "") as WidgetId)
+                                : null);
+                            if (sourceId && sourceId !== wId) {
+                              reorderWidgets(sourceId, wId);
+                            }
+                            setDraggingWidgetId(null);
+                            setDragOverWidgetId(null);
+                          }}
+                          onDragEnd={() => {
+                            setDraggingWidgetId(null);
+                            setDragOverWidgetId(null);
+                          }}
+                          className={`${spanClass} relative h-full flex flex-col transition-all cursor-grab active:cursor-grabbing ${
+                            hasOpenPopup ? "z-30" : ""
+                          } ${isDragging ? "opacity-45 scale-[0.98]" : ""}`}
+                        >
+                          <div
+                            className={`flex-1 min-h-0 rounded-[18px] ${
+                              isDragTarget
+                                ? "ring-2 ring-[#0078d4] dark:ring-[#4cc2ff] scale-[1.01]"
+                                : ""
+                            }`}
+                          >
+                            {renderWidgetCardSurface({
+                              id: wId,
+                              size: widgetSize,
+                              prefs,
+                              updatePrefs,
+                              activeWeather,
+                              galleryPhotos,
+                              photoIdx,
+                              setPhotoIdx,
+                              clockNow,
+                              isLightMode,
+                              isPreview: false,
+                              isCityPickerOpen,
+                              setIsCityPickerOpen,
+                              showFullForecast,
+                              setShowFullForecast,
+                              showExpandedMarkets,
+                              setShowExpandedMarkets,
+                              tipIndex,
+                              setTipIndex,
+                              gamesPage,
+                              setGamesPage,
+                              quizExpanded,
+                              setQuizExpanded,
+                              quizChoice,
+                              setQuizChoice,
+                              countdownEventIdx,
+                              setCountdownEventIdx,
+                              timerSeconds,
+                              timerRunning,
+                              setTimerSeconds,
+                              setTimerRunning,
+                              focusSeconds,
+                              focusRunning,
+                              setFocusSeconds,
+                              setFocusRunning,
+                              onLaunchRoute,
+                              onClose,
+                            })}
+                          </div>
+                          <div
+                            data-widget-label="true"
+                            style={{
+                              color: "#ffffff",
+                              textShadow: "none",
+                              filter: "none",
+                            }}
+                            className="pt-1.5 pb-0.5 w-full text-[12px] leading-[1.2] font-medium text-center truncate px-1 pointer-events-none select-none shrink-0"
+                          >
+                            {shortLabel}
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+
+                  <div className="flex justify-center pt-0.5">
+                    <button
+                      type="button"
+                      id="btn-widgets-add"
+                      onClick={openAddWidgetsWindow}
+                      className="h-9 px-4 rounded-[10px] border border-white/50 dark:border-white/[0.14] bg-white/75 dark:bg-[#1e222b]/75 hover:bg-white/90 dark:hover:bg-[#272c38]/90 backdrop-blur-2xl shadow-md text-[13px] font-medium cursor-pointer inline-flex items-center gap-1.5 transition-colors"
+                    >
+                      <Plus className="w-4 h-4" />
+                      <span>Widgets picker</span>
+                    </button>
+                  </div>
+                </>
+              )}
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+      <AnimatePresence>
+        {isOpen && widgetContextMenu && (
+          <WindowsContextMenu
+            key={`board-widget-ctx-${widgetContextMenu.id}-${widgetContextMenu.x}-${widgetContextMenu.y}`}
+            x={widgetContextMenu.x}
+            y={widgetContextMenu.y}
+            ariaLabel="Widget context menu"
+            items={getWidgetContextMenuItems(widgetContextMenu.id)}
+            onClose={() => setWidgetContextMenu(null)}
+          />
+        )}
+      </AnimatePresence>
+    </>,
     document.body,
   );
 };

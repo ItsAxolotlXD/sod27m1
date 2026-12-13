@@ -383,7 +383,7 @@ describe("WindowsTaskbar Control Center Screensight & Tray Pinning", () => {
     expect(clockTray).toBeInTheDocument();
     expect(profileBtn).toBeInTheDocument();
     expect(profileBtn.className).toContain("rounded-full");
-    expect(profileBtn.className).toContain("bg-white/80");
+    expect(profileBtn.className).toContain("bg-black/[0.08]");
     expect(profileBtn.className).toContain("text-[#111827]");
 
     // Order check: weather (left) -> center pill -> quick settings -> clock -> circular profile avatar (right)
@@ -510,9 +510,10 @@ describe("WindowsTaskbar Control Center Screensight & Tray Pinning", () => {
     const profileBtn = topBar.querySelector("#btn-topbar-user-profile")!;
 
     expect(topBar.style.backgroundColor).toBe("rgba(28, 30, 36, 0.4)");
-    expect(centerPill.style.backgroundColor).toBe("rgba(255, 255, 255, 0.14)");
-    expect(centerSearchBtn.className).toContain("text-white/80");
+    expect(centerPill.style.backgroundColor).toBe("rgba(15, 17, 22, 0.56)");
+    expect(centerSearchBtn.className).toContain("text-white/85");
     expect(activeAppBtn.className).toContain("text-white");
+    expect(activeAppBtn.className).toContain("bg-[#2b303c]/95");
     expect(profileBtn.className).toContain("text-white");
 
     // Auto-hide Menubar reveals on top-edge hotspot hover
@@ -578,5 +579,21 @@ describe("WindowsTaskbar Control Center Screensight & Tray Pinning", () => {
     expect(dock.style.borderRadius).toBe("14px 0 0 14px");
 
     unmount();
+  });
+
+  it("slides Control Center and Notification Center straight without opacity fade", async () => {
+    updateGlobalSetting("reimaginedDockbar", false);
+    updateGlobalSetting("menuBarTrayIcons", true);
+    updateGlobalSetting("menuBarDateTime", true);
+    updateGlobalSetting("taskbarLocation", "bottom");
+    renderTaskbar();
+
+    fireEvent.click(document.getElementById("btn-taskbar-quick-settings")!);
+    const ccDialog = await screen.findByRole("dialog", { name: "Quick settings" });
+    expect(ccDialog.parentElement?.style.opacity).not.toBe("0");
+
+    fireEvent.click(document.getElementById("btn-taskbar-clock-tray")!);
+    const ncDialog = await screen.findByRole("dialog", { name: "Notification Center" });
+    expect(ncDialog.parentElement?.style.opacity).not.toBe("0");
   });
 });

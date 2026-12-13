@@ -174,46 +174,123 @@ interface NotesContextType {
 
 const NotesContext = createContext<NotesContextType | undefined>(undefined);
 
-const NOTES_LIST_KEY = "vone_notes_multi_v1";
+export const NOTES_LIST_KEY = "vone_notes_multi_v1";
 const STICKY_PREFS_KEY = "vone_notes_sticky_prefs_v1";
+export const NOTES_UPDATED_EVENT = "sparkle:notes-list-updated";
+
+export function htmlToPlainNoteText(html: string): string {
+  if (!html) return "";
+  const normalized = html
+    .replace(/<br\s*\/?>/gi, "\n")
+    .replace(/<\/(p|div|h1|h2|h3|h4|h5|h6|li|blockquote)>/gi, "\n")
+    .replace(/<li[^>]*>/gi, "• ");
+  if (typeof document !== "undefined") {
+    const tmp = document.createElement("div");
+    tmp.innerHTML = normalized;
+    return (tmp.textContent || tmp.innerText || "").replace(/\n{3,}/g, "\n\n").trim();
+  }
+  return normalized
+    .replace(/<[^>]+>/g, "")
+    .replace(/&nbsp;/g, " ")
+    .replace(/&amp;/g, "&")
+    .replace(/&lt;/g, "<")
+    .replace(/&gt;/g, ">")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
+}
+
+export function plainNoteTextToHtml(text: string): string {
+  const escaped = text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  const lines = escaped.split(/\r?\n/);
+  if (lines.length === 0) return "<p></p>";
+  return lines.map((line) => (line.trim() === "" ? "<p><br /></p>" : `<p>${line}</p>`)).join("");
+}
+
+export function formatNoteWeekdayStamp(timestamp?: number): string {
+  if (!timestamp) return "Today";
+  const date = new Date(timestamp);
+  const now = new Date();
+  if (date.toDateString() === now.toDateString()) {
+    return date.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+  }
+  const diffDays = Math.floor((now.getTime() - date.getTime()) / 86400000);
+  if (diffDays >= 0 && diffDays < 7) {
+    return date.toLocaleDateString([], { weekday: "long" });
+  }
+  return date.toLocaleDateString([], { month: "short", day: "numeric" });
+}
+
+export function loadStoredNotes(): NoteItem[] {
+  try {
+    const savedList = localStorage.getItem(NOTES_LIST_KEY);
+    if (savedList) {
+      const parsed = JSON.parse(savedList);
+      if (Array.isArray(parsed) && parsed.length > 0) {
+        return parsed;
+      }
+    }
+
+    // Check legacy single-note storage to migrate user data seamlessly
+    const legacyState =
+      localStorage.getItem("vone_notes_state_v2") || localStorage.getItem("vone_notes_state_v1");
+    if (legacyState) {
+      const parsed = JSON.parse(legacyState);
+      if (parsed.noteTitle || parsed.noteContent) {
+        const migrated: NoteItem = {
+          id: "note-migrated-1",
+          title: parsed.noteTitle || "Ghi chú Sodium",
+          content: parsed.noteContent || DEFAULT_INITIAL_NOTES[0].content,
+          colorId: parsed.stickyColorId || "yellow",
+          pinned: true,
+          createdAt: Date.now() - 3600000,
+          updatedAt: Date.now(),
+        };
+        return [migrated, ...DEFAULT_INITIAL_NOTES.slice(1)];
+      }
+    }
+  } catch {}
+  return DEFAULT_INITIAL_NOTES;
+}
+
+export function saveStoredNotes(updated: NoteItem[], emitEvent = true) {
+  try {
+    localStorage.setItem(NOTES_LIST_KEY, JSON.stringify(updated));
+    if (emitEvent && typeof window !== "undefined") {
+      window.dispatchEvent(new CustomEvent(NOTES_UPDATED_EVENT, { detail: updated }));
+    }
+  } catch {}
+}
 
 export const NotesProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   // Load notes list with fallback migration from previous single-note format
-  const [notes, setNotes] = useState<NoteItem[]>(() => {
-    try {
-      const savedList = localStorage.getItem(NOTES_LIST_KEY);
-      if (savedList) {
-        const parsed = JSON.parse(savedList);
-        if (Array.isArray(parsed) && parsed.length > 0) {
-          return parsed;
-        }
-      }
-
-      // Check legacy single-note storage to migrate user data seamlessly
-      const legacyState =
-        localStorage.getItem("vone_notes_state_v2") || localStorage.getItem("vone_notes_state_v1");
-      if (legacyState) {
-        const parsed = JSON.parse(legacyState);
-        if (parsed.noteTitle || parsed.noteContent) {
-          const migrated: NoteItem = {
-            id: "note-migrated-1",
-            title: parsed.noteTitle || "Ghi chú Sodium",
-            content: parsed.noteContent || DEFAULT_INITIAL_NOTES[0].content,
-            colorId: parsed.stickyColorId || "yellow",
-            pinned: true,
-            createdAt: Date.now() - 3600000,
-            updatedAt: Date.now(),
-          };
-          return [migrated, ...DEFAULT_INITIAL_NOTES.slice(1)];
-        }
-      }
-    } catch {}
-    return DEFAULT_INITIAL_NOTES;
-  });
+  const [notes, setNotes] = useState<NoteItem[]>(() => loadStoredNotes());
 
   const [activeNoteId, setActiveNoteId] = useState<string>(() => {
     return notes[0]?.id || DEFAULT_INITIAL_NOTES[0].id;
   });
+
+  // Sync when notes are updated externally (e.g., from Notes widget or another window)
+  useEffect(() => {
+    const onNotesUpdated = (e: Event) => {
+      const detail = (e as CustomEvent<NoteItem[] | undefined>).detail;
+      if (Array.isArray(detail) && detail.length > 0) {
+        setNotes(detail);
+      } else {
+        setNotes(loadStoredNotes());
+      }
+    };
+    const onStorage = (e: StorageEvent) => {
+      if (!e.key || e.key === NOTES_LIST_KEY) {
+        setNotes(loadStoredNotes());
+      }
+    };
+    window.addEventListener(NOTES_UPDATED_EVENT, onNotesUpdated);
+    window.addEventListener("storage", onStorage);
+    return () => {
+      window.removeEventListener(NOTES_UPDATED_EVENT, onNotesUpdated);
+      window.removeEventListener("storage", onStorage);
+    };
+  }, []);
 
   // Ensure activeNoteId points to a valid note
   useEffect(() => {
@@ -227,9 +304,7 @@ export const NotesProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   // Persist notes list
   const persistNotes = (updated: NoteItem[]) => {
     setNotes(updated);
-    try {
-      localStorage.setItem(NOTES_LIST_KEY, JSON.stringify(updated));
-    } catch {}
+    saveStoredNotes(updated, true);
   };
 
   // Sticky widget floating preferences
@@ -414,6 +489,8 @@ export const NotesProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     </NotesContext.Provider>
   );
 };
+
+export const useOptionalNotes = () => useContext(NotesContext);
 
 export const useNotes = () => {
   const context = useContext(NotesContext);

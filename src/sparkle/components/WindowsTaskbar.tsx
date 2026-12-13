@@ -6786,30 +6786,31 @@ export const WindowsTaskbar: React.FC<WindowsTaskbarProps> = ({
                   !animateDockFlyouts
                     ? false
                     : isMobileMode
-                      ? { y: -24, opacity: 0 }
-                      : { x: taskbarLocation === "left" ? "-110%" : "110%", opacity: 0 }
+                      ? { y: "calc(-100% - 64px)" }
+                      : {
+                          x:
+                            taskbarLocation === "left" ? "calc(-100% - 96px)" : "calc(100% + 96px)",
+                        }
                 }
                 animate={{
                   x: 0,
                   y: 0,
-                  opacity: 1,
                   transition: !animateDockFlyouts
                     ? { duration: 0 }
-                    : { duration: 0.28, ease: [0.22, 1, 0.36, 1] },
+                    : { duration: 0.28, ease: [0.16, 1, 0.3, 1] },
                 }}
                 exit={
                   !animateDockFlyouts
                     ? undefined
                     : isMobileMode
                       ? {
-                          y: -20,
-                          opacity: 0,
-                          transition: { duration: 0.2, ease: [0.4, 0, 1, 1] },
+                          y: "calc(-100% - 64px)",
+                          transition: { duration: 0.22, ease: [0.4, 0, 1, 1] },
                         }
                       : {
-                          x: taskbarLocation === "left" ? "-110%" : "110%",
-                          opacity: 0,
-                          transition: { duration: 0.2, ease: [0.4, 0, 1, 1] },
+                          x:
+                            taskbarLocation === "left" ? "calc(-100% - 96px)" : "calc(100% + 96px)",
+                          transition: { duration: 0.22, ease: [0.4, 0, 1, 1] },
                         }
                 }
                 style={
@@ -7538,8 +7539,8 @@ export const WindowsTaskbar: React.FC<WindowsTaskbarProps> = ({
                           title={controlCenterProfile.displayName}
                           className={`w-7 h-7 rounded-full ml-0.5 text-[10.5px] font-semibold flex items-center justify-center overflow-hidden cursor-pointer hover:opacity-90 transition-opacity ${
                             isLightMode
-                              ? "bg-white/85 text-[#111827] border border-black/10 shadow-[0_1px_3px_rgba(0,0,0,0.08)]"
-                              : "bg-white/20 text-white border-none"
+                              ? "bg-black/[0.08] hover:bg-black/[0.13] text-[#111827] border border-black/[0.12]"
+                              : "bg-white/20 text-white border border-white/[0.16]"
                           }`}
                         >
                           {controlCenterProfile.avatarUrl ? (
@@ -7574,30 +7575,31 @@ export const WindowsTaskbar: React.FC<WindowsTaskbarProps> = ({
                   !animateDockFlyouts
                     ? false
                     : isMobileMode
-                      ? { y: -24, opacity: 0 }
-                      : { x: taskbarLocation === "left" ? "-110%" : "110%", opacity: 0 }
+                      ? { y: "calc(-100% - 64px)" }
+                      : {
+                          x:
+                            taskbarLocation === "left" ? "calc(-100% - 96px)" : "calc(100% + 96px)",
+                        }
                 }
                 animate={{
                   x: 0,
                   y: 0,
-                  opacity: 1,
                   transition: !animateDockFlyouts
                     ? { duration: 0 }
-                    : { duration: 0.28, ease: [0.22, 1, 0.36, 1] },
+                    : { duration: 0.28, ease: [0.16, 1, 0.3, 1] },
                 }}
                 exit={
                   !animateDockFlyouts
                     ? undefined
                     : isMobileMode
                       ? {
-                          y: -20,
-                          opacity: 0,
-                          transition: { duration: 0.2, ease: [0.4, 0, 1, 1] },
+                          y: "calc(-100% - 64px)",
+                          transition: { duration: 0.22, ease: [0.4, 0, 1, 1] },
                         }
                       : {
-                          x: taskbarLocation === "left" ? "-110%" : "110%",
-                          opacity: 0,
-                          transition: { duration: 0.2, ease: [0.4, 0, 1, 1] },
+                          x:
+                            taskbarLocation === "left" ? "calc(-100% - 96px)" : "calc(100% + 96px)",
+                          transition: { duration: 0.22, ease: [0.4, 0, 1, 1] },
                         }
                 }
                 style={

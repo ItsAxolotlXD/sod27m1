@@ -11897,6 +11897,14 @@ html.light-mode [data-desktop-icon-item] span {
   filter: drop-shadow(0 1.5px 3px rgba(0, 0, 0, 0.42)) !important;
 }
 
+/* Widget title labels stay pure white with no shadow in both light and dark modes */
+[data-widget-label="true"],
+html.light-mode [data-widget-label="true"] {
+  color: #ffffff !important;
+  text-shadow: none !important;
+  filter: none !important;
+}
+
 /* Weather forecast atmospheric pane stays crisp white over its sky backdrop in Light Mode */
 html.light-mode #winui-weather-forecast-pane,
 html.light-mode #winui-weather-forecast-pane .text-white,
@@ -13234,6 +13242,10 @@ html.no-animate-controls .winui-select-chevron {
 /* Accessibility -> Acrylic off: disable acrylic backdrop blur effects across OS shell surfaces */
 html.no-spatial-glass #windows-taskbar,
 html.no-spatial-glass #sodium-reimagined-topbar,
+html.no-spatial-glass #sodium-charms-bar,
+html.no-spatial-glass #sodium-charms-clipboard-sidebar,
+html.no-spatial-glass [data-widgets-pane-backdrop="true"],
+html.no-spatial-glass #windows-widgets-board,
 html.no-spatial-glass #windows-mobile-topbar,
 html.no-spatial-glass #windows-global-toast,
 html.no-spatial-glass #windows-control-center,
