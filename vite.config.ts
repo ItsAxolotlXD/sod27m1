@@ -15,7 +15,8 @@ const LOVABLE_ASSETS_TARGET = process.env["LOVABLE_PREVIEW_HOST"]?.trim()
 
 export default defineConfig({
   nitro: {
-    preset: "node-server",
+    // Vercel needs its Build Output API format; other hosts keep the Node server output.
+    preset: process.env["VERCEL"] ? "vercel" : "node-server",
   },
   tanstackStart: {
     // Redirect TanStack Start's bundled server entry to src/server.ts (our SSR error wrapper).
