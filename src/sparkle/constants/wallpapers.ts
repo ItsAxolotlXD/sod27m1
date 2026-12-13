@@ -28,7 +28,8 @@ export const WINDOWS_WALLPAPERS: WallpaperOption[] = [
     id: "bubbly-glass-light",
     label: "Bubbly Glass Light",
     mode: "light",
-    image: "/assets/aistudio/demo-wallpaper.png",
+    image:
+      "https://hebbkx1anhila5yf.public.blob.vercel-storage.com/image-RHvB320OIDkO0Gh8qnebNFsNycf7VP.png",
     accent: "#0067b8",
     taskbarBg: "bg-white/85",
     isDefault: true,
@@ -37,7 +38,8 @@ export const WINDOWS_WALLPAPERS: WallpaperOption[] = [
     id: "bubbly-glass-dark",
     label: "Bubbly Glass Dark",
     mode: "dark",
-    image: "/assets/aistudio/demo-wallpaper.png",
+    image:
+      "https://hebbkx1anhila5yf.public.blob.vercel-storage.com/image-RHvB320OIDkO0Gh8qnebNFsNycf7VP.png",
     accent: "#4cc2ff",
     taskbarBg: "bg-[#1c2026]/90",
   },

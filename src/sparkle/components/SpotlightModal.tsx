@@ -528,11 +528,34 @@ export const SpotlightModal: React.FC<SpotlightModalProps> = ({
                 </div>
 
                 {/* Dynamic Content Area */}
-                {!query ? (
-                  <div className="py-7 sm:py-9 px-3 text-center">
-                    <p className="text-[13px] sm:text-sm text-[#666666] dark:text-[#AAAAAA] leading-relaxed font-normal select-none max-w-[290px] mx-auto">
-                      Type keywords or channel numbers to search Sodium
+                {!rawQuery ? (
+                  <div className="mt-3 flex flex-col gap-2">
+                    <p className="px-2 text-[11px] font-semibold uppercase tracking-wider text-[#8E8E93]">
+                      Suggested
                     </p>
+                    <div className="flex flex-col gap-1">
+                      {CATEGORY_ITEMS.map((item) => {
+                        const IconComponent = item.icon;
+                        return (
+                          <button
+                            key={item.id}
+                            type="button"
+                            onClick={() => {
+                              navigate(item.route);
+                              onClose();
+                            }}
+                            className="flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-left transition-colors hover:bg-black/5 dark:hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4cc2ff]"
+                          >
+                            <span className="flex size-7 shrink-0 items-center justify-center rounded-lg bg-black/5 dark:bg-white/10">
+                              <IconComponent className="size-4 text-[#4cc2ff]" />
+                            </span>
+                            <span className="text-xs font-medium text-[#111827] dark:text-white">
+                              {item.title}
+                            </span>
+                          </button>
+                        );
+                      })}
+                    </div>
                   </div>
                 ) : (
                   <motion.div
